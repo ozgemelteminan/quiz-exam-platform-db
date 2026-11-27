@@ -1,0 +1,63 @@
+SET
+CREATE TABLE
+INSERT 0 13
+ violated_fd | lhs 
+-------------+-----
+(0 rows)
+
+SELECT 13
+SELECT 5
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ legacy_rows | r_1nf_rows | student_email_rows | flattened_in_place_rows 
+-------------+------------+--------------------+-------------------------
+          13 |         13 |                  5 |                      23
+(1 row)
+
+SELECT 2
+SELECT 2
+SELECT 3
+SELECT 3
+SELECT 4
+SELECT 5
+SELECT 5
+SELECT 13
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE VIEW
+           direction            | rows_left 
+--------------------------------+-----------
+ r_1nf EXCEPT ALL reconstructed |         0
+ reconstructed EXCEPT ALL r_1nf |         0
+ row count r_1nf                |        13
+ row count reconstructed        |        13
+(4 rows)
+
+CREATE VIEW
+                direction                 | rows_left 
+------------------------------------------+-----------
+ legacy EXCEPT ALL reconstructed_original |         0
+ reconstructed_original EXCEPT ALL legacy |         0
+(2 rows)
+
+ joined_with_email_rows | legacy_rows 
+------------------------+-------------
+                     23 |          13
+(1 row)
+
+ except_rows | except_all_rows 
+-------------+-----------------
+           0 |               1
+(1 row)
+
+SET
+psql:sql/b2_lossless_check.sql:234: NOTICE:  B2 lossless check: all assertions passed
+DO
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
