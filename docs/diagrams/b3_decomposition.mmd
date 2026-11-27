@@ -1,0 +1,13 @@
+flowchart TB
+    GA["<b>grader_assignment</b>(E, T, G)<br/>FDs: E T → G, G → T<br/>keys: (E, T), (E, G)<br/>3NF, not BCNF (G → T, G not a superkey)"]
+    GT["<b>grader_topic</b>(G, T)<br/>key: G — BCNF"]
+    EG["<b>exam_grader</b>(E, G)<br/>key: (E, G) — BCNF"]
+    LOST["Lost FD: E T → G<br/>not in any single table;<br/>enforced by advisory-lock trigger,<br/>SERIALIZABLE + retry, or a composite FK (back to 3NF)"]
+    GA -->|"BCNF split on G → T<br/>common attribute G = key of grader_topic (lossless)"| GT
+    GA --> EG
+    GT -.- LOST
+    EG -.- LOST
+    classDef final fill:#e8f5e9,stroke:#2e7d32,color:#1b1b1b;
+    classDef warn fill:#fff3e0,stroke:#e65100,color:#1b1b1b;
+    class GT,EG final;
+    class LOST warn;

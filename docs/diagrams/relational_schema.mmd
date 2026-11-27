@@ -1,0 +1,233 @@
+erDiagram
+    answer {
+        int answer_id UK
+        int attempt_id PK, FK
+        int position PK
+        char selected_label "nullable"
+        numeric numeric_response "nullable"
+        text text_response "nullable"
+        timestamptz answered_at "nullable"
+    }
+    answer_key {
+        int question_id PK, FK
+        int version_no PK, FK
+        char correct_label FK "nullable"
+        numeric expected_value "nullable"
+        numeric tolerance "nullable"
+        text model_answer "nullable"
+    }
+    appeal {
+        int appeal_id PK
+        int answer_id FK, UK
+        text reason
+        timestamptz submitted_at
+        text status
+        int decided_by FK "nullable"
+        timestamptz decided_at "nullable"
+    }
+    attempt {
+        int attempt_id PK
+        int registration_id FK, UK
+        timestamptz checked_in_at
+        timestamptz submitted_at "nullable"
+    }
+    audit_log {
+        bigint log_id PK
+        text table_name
+        text record_key
+        text column_name
+        text old_value "nullable"
+        text new_value "nullable"
+        text changed_by
+        timestamptz changed_at
+    }
+    campus {
+        int campus_id PK
+        text name UK
+        text city
+        text district
+    }
+    course {
+        int course_id PK
+        text course_code UK
+        text title
+        int department_id FK
+        int instructor_id FK
+    }
+    department {
+        int department_id PK, FK
+        text name UK
+        int head_instructor_id FK, UK
+    }
+    enrolment {
+        int student_id PK, FK
+        int course_id PK, FK
+        text status
+        timestamptz enrolled_at
+    }
+    exam {
+        int exam_id PK
+        text exam_code UK
+        int course_id FK
+        text exam_type
+        text title
+        int duration_minutes
+        numeric pass_mark
+        numeric total_points
+        numeric fee "nullable"
+        text status
+        timestamptz created_at
+    }
+    exam_question {
+        int exam_id PK, FK
+        int position PK
+        int question_id FK, UK
+        int version_no FK
+        numeric points
+    }
+    exam_session {
+        int session_id PK
+        int exam_id FK
+        int room_id FK, UK
+        timestamptz starts_at UK
+        int capacity
+        int free_seats
+        text status
+        timestamptz finalized_at "nullable"
+    }
+    instructor {
+        int instructor_id PK
+        int department_id FK, UK
+        int coordinator_id FK "nullable"
+        text first_name
+        text last_name
+        text email UK
+        date hired_on
+    }
+    marking_pass {
+        int answer_id PK, FK
+        int pass_no PK
+        int marker_id FK "nullable"
+        numeric points
+        timestamptz marked_at
+        int appeal_id FK, UK "nullable"
+    }
+    payment {
+        int payment_id PK
+        int registration_id FK
+        numeric amount
+        text method
+        timestamptz paid_at
+    }
+    proctor_assignment {
+        int session_id PK, FK
+        int instructor_id PK, FK
+        text role
+        text status
+        timestamptz assigned_at
+        timestamptz withdrawn_at "nullable"
+    }
+    question {
+        int question_id PK
+        text question_code UK
+        int topic_id FK
+        int author_id FK
+        text question_type
+        text difficulty
+        numeric default_points
+        text status
+        timestamptz created_at
+        timestamptz retired_at "nullable"
+    }
+    question_option {
+        int question_id PK, FK
+        int version_no PK, FK
+        char label PK
+        text option_text
+    }
+    question_version {
+        int question_id PK, FK
+        int version_no PK
+        text stem
+        text numeric_unit "nullable"
+        int max_words "nullable"
+        int created_by FK
+        timestamptz created_at
+    }
+    registration {
+        int registration_id PK
+        int student_id FK
+        int session_id FK
+        text status
+        numeric fee_amount
+        timestamptz registered_at
+        timestamptz cancelled_at "nullable"
+        numeric final_score "nullable"
+        timestamptz graded_at "nullable"
+    }
+    room {
+        int room_id PK
+        int campus_id FK
+        text room_code UK
+        text building
+        int seat_count
+    }
+    seat_movement {
+        int movement_id PK
+        int session_id FK "nullable"
+        int registration_id FK "nullable"
+        text movement_type
+        int delta
+        timestamptz created_at
+    }
+    student {
+        int student_id PK
+        text student_no UK
+        text first_name
+        text last_name
+        text home_city
+    }
+    student_email {
+        text email PK
+        int student_id FK
+    }
+    topic {
+        int topic_id PK
+        text topic_code UK
+        text name
+    }
+    answer ||..o| appeal : "answer_id"
+    answer ||--o{ marking_pass : "answer_id"
+    appeal |o..o{ marking_pass : "appeal_id, answer_id"
+    attempt ||--o{ answer : "attempt_id"
+    campus ||..o{ room : "campus_id"
+    course ||--o{ enrolment : "course_id"
+    course ||..o{ exam : "course_id"
+    department ||..o{ course : "department_id"
+    department ||..o{ instructor : "department_id"
+    exam ||--o{ exam_question : "exam_id"
+    exam ||..o{ exam_session : "exam_id"
+    exam_session ||--o{ proctor_assignment : "session_id"
+    exam_session ||..o{ registration : "session_id"
+    exam_session |o..o{ seat_movement : "session_id"
+    instructor |o..o{ appeal : "decided_by"
+    instructor ||..o{ course : "instructor_id"
+    instructor ||..o{ department : "head_instructor_id, department_id"
+    instructor |o..o{ instructor : "coordinator_id"
+    instructor |o..o{ marking_pass : "marker_id"
+    instructor ||--o{ proctor_assignment : "instructor_id"
+    instructor ||..o{ question : "author_id"
+    instructor ||..o{ question_version : "created_by"
+    question ||--o{ question_version : "question_id"
+    question_option |o..o{ answer_key : "question_id, version_no, correct_label"
+    question_version ||--o| answer_key : "question_id, version_no"
+    question_version ||..o{ exam_question : "question_id, version_no"
+    question_version ||--o{ question_option : "question_id, version_no"
+    registration ||..o| attempt : "registration_id"
+    registration ||..o{ payment : "registration_id"
+    registration |o..o{ seat_movement : "registration_id"
+    room ||..o{ exam_session : "room_id"
+    student ||--o{ enrolment : "student_id"
+    student ||..o{ registration : "student_id"
+    student ||..o{ student_email : "student_id"
+    topic ||..o{ question : "topic_id"

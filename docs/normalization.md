@@ -59,6 +59,15 @@ Cross-table rules that need triggers or procedures are listed in `requirements.m
 
 25 relations. All 12 required table names are present.
 
+**Relational schema diagram:** [`img/relational_schema.png`](img/relational_schema.png)
+(source: `diagrams/relational_schema.mmd`).
+- It was generated from the PostgreSQL catalog after creating exactly the tables, keys and
+  foreign keys listed above.
+- Every table and column in it matches this table.
+- It shows PK, FK and UK columns, nullable columns and one line per foreign key.
+- Partial unique indexes, CHECK constraints and triggers are not drawn; they are listed above
+  and in `requirements.md` §4.
+
 **Design choice in `seat_movement`.** The anchor is **either** `session_id` (OPEN row) **or**
 `registration_id` (REGISTER/CANCEL rows), never both. Storing `session_id` on every row would make it
 redundant on the REGISTER/CANCEL rows: there `registration_id` determines `session_id`, and
@@ -216,6 +225,11 @@ A 3NF violation is X → A with X not a superkey and A non-prime.
 |---|---|---|---|
 | R1(E, D, C, T) | C → T | C is not a key of R1; T is non-prime (E → C → T is transitive) | exam(<u>E</u>, D, C) + course(<u>C</u>, T); common {C} is the key of course |
 | R3(E, S, R, B) | R → B | R is not a key of R3; B is non-prime | exam_seating(<u>E, S</u>, R) + room(<u>R</u>, B); common {R} is the key of room |
+
+The whole decomposition (1NF, 2NF and 3NF steps) as a tree. Green boxes are the final
+relations.
+
+![B2 decomposition tree](img/b2_decomposition.png)
 
 ### B2.6 BCNF check and final relations
 
@@ -425,6 +439,8 @@ The projected FDs are {G → T} on `grader_topic` and none on `exam_grader`. Und
 {E, T}⁺ = {E, T}, which does not contain G. So g1 is **not implied** by the projections: the
 decomposition is **not dependency-preserving**. No single table can enforce "at most one grader
 per (exam, topic)".
+
+![B3 decomposition](img/b3_decomposition.png)
 
 **How to enforce g1 after BCNF**
 1. **Trigger (keeps BCNF).** A BEFORE INSERT/UPDATE trigger on `exam_grader` rejects the row if

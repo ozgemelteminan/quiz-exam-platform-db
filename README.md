@@ -30,6 +30,9 @@ docs/
   normalization.md     Part B: B1 relational schema + mapping rules, B2 legacy_results
                        normalization, B3 grader_assignment, B4 BCNF of own tables
   b2_output.txt        raw psql output of the B2 check (evidence for B2.8)
+  img/                 PNG exports: ER diagram, question specialization, relational schema,
+                       B2 and B3 decomposition trees
+  diagrams/            Mermaid sources of these PNGs + mermaid_config.json
 sql/
   b2_lossless_check.sql  B2 sample data + FD checks + two-way EXCEPT ALL check (TEMP tables only)
 ```
@@ -54,6 +57,19 @@ PowerShell do not support `set -o pipefail`).
   rerun before committing it.
 Copy the real output into `docs/normalization.md`, section B2.8, and commit
 `docs/b2_output.txt` as the raw evidence.
+
+## How to re-render the diagrams
+
+The PNGs in `docs/img/` are rendered from the Mermaid sources in `docs/diagrams/` with
+mermaid-cli (Chrome/Chromium required):
+
+```bash
+npx -p @mermaid-js/mermaid-cli mmdc -c docs/diagrams/mermaid_config.json \
+  -i docs/diagrams/er_diagram.mmd -o docs/img/er_diagram.png -b white -s 2
+```
+
+The ER and specialization diagrams are also embedded as Mermaid blocks in `docs/er_model.md`.
+If you change one of those blocks, update the copy in `docs/diagrams/` and re-render.
 
 ## Required object names (fixed by the scenario)
 

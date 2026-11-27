@@ -271,6 +271,9 @@ erDiagram
     QUESTION_OPTION  |o..o| ANSWER_KEY         : "is the correct option in"
 ```
 
+PNG export of this diagram, for reports and PDF: [`img/er_diagram.png`](img/er_diagram.png)
+(rendered from this block; source copy in `diagrams/er_diagram.mmd`).
+
 `AUDIT_LOG` has no relationships on purpose. It records changes of several tables. A foreign
 key would block deleting or archiving the audited rows and could not point to several tables.
 
@@ -393,6 +396,9 @@ flowchart TB
     D ---|"question_type = 'NUMERIC'"| NUM
     D ---|"question_type = 'OPEN_ENDED'"| OPEN
 ```
+
+PNG export: [`img/question_specialization.png`](img/question_specialization.png)
+(source copy in `diagrams/question_specialization.mmd`).
 
 What differs between the subtypes:
 

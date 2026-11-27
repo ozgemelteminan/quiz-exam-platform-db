@@ -1,0 +1,36 @@
+flowchart TB
+    R0["<b>legacy_results</b> (R0)<br/>E D C T S N M R B Q P K X A<br/>M = student_emails: multi-valued, not 1NF"]
+    LR["<b>LR</b> (1NF)<br/>E D C T S N R B Q P K X A<br/>key: E S Q"]
+    SE["<b>student_email</b><br/>S, email_pos, email<br/>keys: (S, email_pos), (S, email)"]
+    R1["R1(E, D, C, T)<br/>key: E — 2NF, not 3NF"]
+    X1["(E, S, N, R, B, Q, P, K, X, A)"]
+    ST["<b>student</b>(S, N)<br/>key: S"]
+    X2["(E, S, R, B, Q, P, K, X, A)"]
+    R3["R3(E, S, R, B)<br/>key: E S — 2NF, not 3NF"]
+    X3["(E, S, Q, P, K, X, A)"]
+    QU["<b>question</b>(Q, P, K)<br/>key: Q"]
+    X4["(E, S, Q, X, A)"]
+    EQ["<b>exam_question</b>(E, Q, X)<br/>key: E Q"]
+    RE["<b>result</b>(E, S, Q, A)<br/>key: E S Q"]
+    EX["<b>exam</b>(E, D, C)<br/>key: E"]
+    CO["<b>course</b>(C, T)<br/>key: C"]
+    ES["<b>exam_seating</b>(E, S, R)<br/>key: E S"]
+    RM["<b>room</b>(R, B)<br/>key: R"]
+    R0 -->|"1NF: S → M, split off and unnest"| LR
+    R0 --> SE
+    LR -->|"2NF step 1: E → D, C, T"| R1
+    LR --> X1
+    X1 -->|"step 2: S → N"| ST
+    X1 --> X2
+    X2 -->|"step 3: E S → R, B"| R3
+    X2 --> X3
+    X3 -->|"step 4: Q → P, K"| QU
+    X3 --> X4
+    X4 -->|"step 5: E Q → X"| EQ
+    X4 --> RE
+    R1 -->|"3NF: C → T"| EX
+    R1 --> CO
+    R3 -->|"3NF: R → B"| ES
+    R3 --> RM
+    classDef final fill:#e8f5e9,stroke:#2e7d32,color:#1b1b1b;
+    class SE,ST,QU,EQ,RE,EX,CO,ES,RM final;

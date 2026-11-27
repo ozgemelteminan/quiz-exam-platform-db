@@ -1,0 +1,12 @@
+flowchart TB
+    Q["<b>QUESTION</b> (supertype)<br/>question_id PK, question_code UK<br/>question_type (discriminator)<br/>difficulty, default_points, status"]
+    D(("d"))
+    MC["<b>MULTIPLE_CHOICE</b><br/>≥ 2 options per version<br/>key: correct_label"]
+    TF["<b>TRUE_FALSE</b><br/>options A, B per version<br/>key: correct_label"]
+    NUM["<b>NUMERIC</b><br/>numeric_unit per version<br/>key: expected_value, tolerance"]
+    OPEN["<b>OPEN_ENDED</b><br/>max_words per version<br/>key: model_answer; manual marking"]
+    Q ===|"total"| D
+    D ---|"question_type = 'MULTIPLE_CHOICE'"| MC
+    D ---|"question_type = 'TRUE_FALSE'"| TF
+    D ---|"question_type = 'NUMERIC'"| NUM
+    D ---|"question_type = 'OPEN_ENDED'"| OPEN
