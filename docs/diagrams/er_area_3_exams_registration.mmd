@@ -1,0 +1,64 @@
+erDiagram
+    EXAM {
+        int exam_id PK
+        string exam_code UK
+        string exam_type "MIDTERM, FINAL, RETAKE, CERTIFICATE"
+        string title
+        int duration_minutes
+        decimal pass_mark
+        decimal total_points "derived, BR9"
+        decimal fee "RETAKE and CERTIFICATE only"
+        string status "DRAFT, PUBLISHED, CLOSED"
+        timestamp created_at
+    }
+    EXAM_QUESTION {
+        int position PK "partial key within exam"
+        decimal points "copied at creation, BR4"
+    }
+    EXAM_SESSION {
+        int session_id PK
+        timestamp starts_at
+        int capacity
+        int free_seats "derived from ledger, BR6"
+        string status "SCHEDULED or FINALIZED"
+        timestamp finalized_at
+    }
+    PROCTOR_ASSIGNMENT {
+        string role "CHIEF or ASSISTANT"
+        string status "ASSIGNED or WITHDRAWN"
+        timestamp assigned_at
+        timestamp withdrawn_at
+    }
+    REGISTRATION {
+        int registration_id PK
+        string status
+        decimal fee_amount "copied from exam fee"
+        timestamp registered_at
+        timestamp cancelled_at
+        decimal final_score
+        timestamp graded_at
+    }
+    PAYMENT {
+        int payment_id PK
+        decimal amount
+        string method
+        timestamp paid_at
+    }
+    SEAT_MOVEMENT {
+        int movement_id PK
+        string movement_type "OPEN, REGISTER, CANCEL"
+        int delta
+        timestamp created_at
+    }
+    COURSE ||..o{ EXAM : "is assessed by"
+    EXAM ||--o{ EXAM_QUESTION : "contains"
+    QUESTION_VERSION ||..o{ EXAM_QUESTION : "is used in"
+    EXAM ||..o{ EXAM_SESSION : "is held in"
+    ROOM ||..o{ EXAM_SESSION : "hosts"
+    EXAM_SESSION ||--o{ PROCTOR_ASSIGNMENT : "is proctored by"
+    INSTRUCTOR ||--o{ PROCTOR_ASSIGNMENT : "proctors"
+    STUDENT ||..o{ REGISTRATION : "makes"
+    EXAM_SESSION ||..o{ REGISTRATION : "receives"
+    REGISTRATION ||..o{ PAYMENT : "is paid by"
+    EXAM_SESSION |o..|| SEAT_MOVEMENT : "is opened by"
+    REGISTRATION |o..|{ SEAT_MOVEMENT : "moves seat"

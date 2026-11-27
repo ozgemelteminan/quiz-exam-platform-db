@@ -1,0 +1,40 @@
+erDiagram
+    TOPIC {
+        int topic_id PK
+        string topic_code UK
+        string name
+    }
+    QUESTION {
+        int question_id PK
+        string question_code UK
+        string question_type "MULTIPLE_CHOICE, TRUE_FALSE, NUMERIC, OPEN_ENDED"
+        string difficulty
+        decimal default_points
+        string status "ACTIVE or RETIRED"
+        timestamp created_at
+        timestamp retired_at
+    }
+    QUESTION_VERSION {
+        int version_no PK "partial key"
+        string stem
+        string numeric_unit "NUMERIC only"
+        int max_words "OPEN_ENDED only"
+        timestamp created_at
+    }
+    QUESTION_OPTION {
+        string label PK "partial key"
+        string option_text
+    }
+    ANSWER_KEY {
+        string correct_label "MC and TF"
+        decimal expected_value "NUMERIC"
+        decimal tolerance "NUMERIC"
+        string model_answer "OPEN_ENDED"
+    }
+    TOPIC ||..o{ QUESTION : "classifies"
+    INSTRUCTOR ||..o{ QUESTION : "authors"
+    QUESTION ||--|{ QUESTION_VERSION : "has version"
+    QUESTION_VERSION ||--o{ QUESTION_OPTION : "offers"
+    QUESTION_VERSION ||--o| ANSWER_KEY : "is keyed by"
+    INSTRUCTOR ||..o{ QUESTION_VERSION : "creates"
+    QUESTION_OPTION |o..o| ANSWER_KEY : "is the correct option in"

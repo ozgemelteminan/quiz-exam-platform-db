@@ -7,7 +7,7 @@ Part A3–A4 of Project 03. The relational mapping (B1) is in `normalization.md`
 | Requirement | Where it is satisfied |
 |---|---|
 | At least 14 entity types, each with attributes and a PK | 21 entity types, listed in §2 |
-| Cardinality and total/partial participation of every relationship | Mermaid diagram (§3) and participation table (§4) |
+| Cardinality and total/partial participation of every relationship | Mermaid diagrams (§3: overview, four area diagrams, complete diagram) and participation table (§4) |
 | At least one weak entity | QUESTION_VERSION, QUESTION_OPTION, ANSWER, MARKING_PASS, plus ANSWER_KEY as a 1:1 dependent entity (§5) |
 | At least two M:N relationships with attributes | EXAM–QUESTION_VERSION (points, position); INSTRUCTOR–EXAM_SESSION proctor assignment (role, status); STUDENT–COURSE enrolment (status, enrolled_at) (§6) |
 | At least one self relationship | INSTRUCTOR coordinates INSTRUCTOR (§7) |
@@ -72,6 +72,297 @@ Mermaid conventions:
 
 Mermaid cannot draw specialization, multi-valued attributes, relationship attributes on a
 diamond, or derived attributes. These are given in §4–§8 and as attribute comments.
+
+The model is shown in three ways, from the easiest to read to the most detailed:
+- **3.1 Overview**: all 24 entity boxes and all 35 relationships, without attributes. Start here.
+- **3.2 Detail by area**: the attributes of each entity, in four smaller diagrams. Each
+  relationship appears in exactly one of them: the area of its "many" (child) side. A box
+  without attributes is an entity that is detailed in another area.
+- **3.3 Complete diagram**: everything in one diagram. This is the master; 3.1 and 3.2 are
+  generated from it with `diagrams/make_er_views.py`, which also checks that every entity
+  and every relationship is covered.
+
+### 3.1 Overview
+
+```mermaid
+erDiagram
+    direction LR
+    AUDIT_LOG
+    CAMPUS ||..o{ ROOM : "has"
+    DEPARTMENT ||..|{ INSTRUCTOR : "employs"
+    INSTRUCTOR ||..o| DEPARTMENT : "heads"
+    INSTRUCTOR |o..o{ INSTRUCTOR : "coordinates"
+    DEPARTMENT ||..o{ COURSE : "offers"
+    INSTRUCTOR ||..o{ COURSE : "teaches"
+    STUDENT ||--o{ ENROLMENT : "enrols"
+    COURSE ||--o{ ENROLMENT : "has"
+    TOPIC ||..o{ QUESTION : "classifies"
+    INSTRUCTOR ||..o{ QUESTION : "authors"
+    QUESTION ||--|{ QUESTION_VERSION : "has version"
+    QUESTION_VERSION ||--o{ QUESTION_OPTION : "offers"
+    QUESTION_VERSION ||--o| ANSWER_KEY : "is keyed by"
+    COURSE ||..o{ EXAM : "is assessed by"
+    EXAM ||--o{ EXAM_QUESTION : "contains"
+    QUESTION_VERSION ||..o{ EXAM_QUESTION : "is used in"
+    EXAM ||..o{ EXAM_SESSION : "is held in"
+    ROOM ||..o{ EXAM_SESSION : "hosts"
+    EXAM_SESSION ||--o{ PROCTOR_ASSIGNMENT : "is proctored by"
+    INSTRUCTOR ||--o{ PROCTOR_ASSIGNMENT : "proctors"
+    STUDENT ||..o{ REGISTRATION : "makes"
+    EXAM_SESSION ||..o{ REGISTRATION : "receives"
+    REGISTRATION ||..o{ PAYMENT : "is paid by"
+    EXAM_SESSION |o..|| SEAT_MOVEMENT : "is opened by"
+    REGISTRATION |o..|{ SEAT_MOVEMENT : "moves seat"
+    REGISTRATION ||..o| ATTEMPT : "produces"
+    ATTEMPT ||--o{ ANSWER : "contains"
+    EXAM_QUESTION ||--o{ ANSWER : "is answered in"
+    ANSWER ||--o{ MARKING_PASS : "is marked by"
+    INSTRUCTOR |o..o{ MARKING_PASS : "marks"
+    ANSWER ||..o| APPEAL : "is appealed by"
+    INSTRUCTOR |o..o{ APPEAL : "decides"
+    APPEAL |o..o| MARKING_PASS : "allows"
+    INSTRUCTOR ||..o{ QUESTION_VERSION : "creates"
+    QUESTION_OPTION |o..o| ANSWER_KEY : "is the correct option in"
+```
+
+PNG: [`img/er_overview.png`](img/er_overview.png)
+
+### 3.2 Detail by area
+
+#### 3.2.1 Organization and people
+
+Campuses and rooms, departments and instructors (with the department head and the coordinator self relationship), students, courses and enrolments.
+
+```mermaid
+erDiagram
+    CAMPUS {
+        int campus_id PK
+        string name UK
+        string city
+        string district
+    }
+    ROOM {
+        int room_id PK
+        string room_code UK
+        string building
+        int seat_count
+    }
+    DEPARTMENT {
+        int department_id PK
+        string name UK
+    }
+    INSTRUCTOR {
+        int instructor_id PK
+        string email UK
+        string first_name
+        string last_name
+        date hired_on
+    }
+    STUDENT {
+        int student_id PK
+        string student_no UK
+        string first_name
+        string last_name
+        string home_city
+        string email "multi-valued"
+    }
+    COURSE {
+        int course_id PK
+        string course_code UK
+        string title
+    }
+    ENROLMENT {
+        string status "ACTIVE, DROPPED, COMPLETED"
+        timestamp enrolled_at
+    }
+    CAMPUS ||..o{ ROOM : "has"
+    DEPARTMENT ||..|{ INSTRUCTOR : "employs"
+    INSTRUCTOR ||..o| DEPARTMENT : "heads"
+    INSTRUCTOR |o..o{ INSTRUCTOR : "coordinates"
+    DEPARTMENT ||..o{ COURSE : "offers"
+    INSTRUCTOR ||..o{ COURSE : "teaches"
+    STUDENT ||--o{ ENROLMENT : "enrols"
+    COURSE ||--o{ ENROLMENT : "has"
+```
+
+PNG: [`img/er_area_1_organization.png`](img/er_area_1_organization.png)
+
+#### 3.2.2 Question bank
+
+Topics, questions, versions, options and answer keys. INSTRUCTOR is shown without attributes because it is detailed in 3.2.1.
+
+```mermaid
+erDiagram
+    TOPIC {
+        int topic_id PK
+        string topic_code UK
+        string name
+    }
+    QUESTION {
+        int question_id PK
+        string question_code UK
+        string question_type "MULTIPLE_CHOICE, TRUE_FALSE, NUMERIC, OPEN_ENDED"
+        string difficulty
+        decimal default_points
+        string status "ACTIVE or RETIRED"
+        timestamp created_at
+        timestamp retired_at
+    }
+    QUESTION_VERSION {
+        int version_no PK "partial key"
+        string stem
+        string numeric_unit "NUMERIC only"
+        int max_words "OPEN_ENDED only"
+        timestamp created_at
+    }
+    QUESTION_OPTION {
+        string label PK "partial key"
+        string option_text
+    }
+    ANSWER_KEY {
+        string correct_label "MC and TF"
+        decimal expected_value "NUMERIC"
+        decimal tolerance "NUMERIC"
+        string model_answer "OPEN_ENDED"
+    }
+    TOPIC ||..o{ QUESTION : "classifies"
+    INSTRUCTOR ||..o{ QUESTION : "authors"
+    QUESTION ||--|{ QUESTION_VERSION : "has version"
+    QUESTION_VERSION ||--o{ QUESTION_OPTION : "offers"
+    QUESTION_VERSION ||--o| ANSWER_KEY : "is keyed by"
+    INSTRUCTOR ||..o{ QUESTION_VERSION : "creates"
+    QUESTION_OPTION |o..o| ANSWER_KEY : "is the correct option in"
+```
+
+PNG: [`img/er_area_2_question_bank.png`](img/er_area_2_question_bank.png)
+
+#### 3.2.3 Exams, sessions and registration
+
+Exams and their questions, sessions, proctor assignments, registrations, payments and the seat ledger.
+
+```mermaid
+erDiagram
+    EXAM {
+        int exam_id PK
+        string exam_code UK
+        string exam_type "MIDTERM, FINAL, RETAKE, CERTIFICATE"
+        string title
+        int duration_minutes
+        decimal pass_mark
+        decimal total_points "derived, BR9"
+        decimal fee "RETAKE and CERTIFICATE only"
+        string status "DRAFT, PUBLISHED, CLOSED"
+        timestamp created_at
+    }
+    EXAM_QUESTION {
+        int position PK "partial key within exam"
+        decimal points "copied at creation, BR4"
+    }
+    EXAM_SESSION {
+        int session_id PK
+        timestamp starts_at
+        int capacity
+        int free_seats "derived from ledger, BR6"
+        string status "SCHEDULED or FINALIZED"
+        timestamp finalized_at
+    }
+    PROCTOR_ASSIGNMENT {
+        string role "CHIEF or ASSISTANT"
+        string status "ASSIGNED or WITHDRAWN"
+        timestamp assigned_at
+        timestamp withdrawn_at
+    }
+    REGISTRATION {
+        int registration_id PK
+        string status
+        decimal fee_amount "copied from exam fee"
+        timestamp registered_at
+        timestamp cancelled_at
+        decimal final_score
+        timestamp graded_at
+    }
+    PAYMENT {
+        int payment_id PK
+        decimal amount
+        string method
+        timestamp paid_at
+    }
+    SEAT_MOVEMENT {
+        int movement_id PK
+        string movement_type "OPEN, REGISTER, CANCEL"
+        int delta
+        timestamp created_at
+    }
+    COURSE ||..o{ EXAM : "is assessed by"
+    EXAM ||--o{ EXAM_QUESTION : "contains"
+    QUESTION_VERSION ||..o{ EXAM_QUESTION : "is used in"
+    EXAM ||..o{ EXAM_SESSION : "is held in"
+    ROOM ||..o{ EXAM_SESSION : "hosts"
+    EXAM_SESSION ||--o{ PROCTOR_ASSIGNMENT : "is proctored by"
+    INSTRUCTOR ||--o{ PROCTOR_ASSIGNMENT : "proctors"
+    STUDENT ||..o{ REGISTRATION : "makes"
+    EXAM_SESSION ||..o{ REGISTRATION : "receives"
+    REGISTRATION ||..o{ PAYMENT : "is paid by"
+    EXAM_SESSION |o..|| SEAT_MOVEMENT : "is opened by"
+    REGISTRATION |o..|{ SEAT_MOVEMENT : "moves seat"
+```
+
+PNG: [`img/er_area_3_exams_registration.png`](img/er_area_3_exams_registration.png)
+
+#### 3.2.4 Attempts, marking, appeals and audit
+
+Attempts, answers, marking passes and appeals, plus the standalone AUDIT_LOG.
+
+```mermaid
+erDiagram
+    ATTEMPT {
+        int attempt_id PK
+        timestamp checked_in_at
+        timestamp submitted_at
+    }
+    ANSWER {
+        int position PK "partial key"
+        int answer_id UK "surrogate alternate key"
+        string selected_label
+        decimal numeric_response
+        string text_response
+        timestamp answered_at
+    }
+    MARKING_PASS {
+        int pass_no PK "partial key"
+        decimal points
+        timestamp marked_at
+    }
+    APPEAL {
+        int appeal_id PK
+        string reason
+        timestamp submitted_at
+        string status "PENDING, ACCEPTED, REJECTED"
+        timestamp decided_at
+    }
+    AUDIT_LOG {
+        bigint log_id PK
+        string table_name
+        string record_key
+        string column_name
+        string old_value
+        string new_value
+        string changed_by
+        timestamp changed_at
+    }
+    REGISTRATION ||..o| ATTEMPT : "produces"
+    ATTEMPT ||--o{ ANSWER : "contains"
+    EXAM_QUESTION ||--o{ ANSWER : "is answered in"
+    ANSWER ||--o{ MARKING_PASS : "is marked by"
+    INSTRUCTOR |o..o{ MARKING_PASS : "marks"
+    ANSWER ||..o| APPEAL : "is appealed by"
+    INSTRUCTOR |o..o{ APPEAL : "decides"
+    APPEAL |o..o| MARKING_PASS : "allows"
+```
+
+PNG: [`img/er_area_4_attempts_marking.png`](img/er_area_4_attempts_marking.png)
+
+### 3.3 Complete diagram (master)
 
 ```mermaid
 erDiagram

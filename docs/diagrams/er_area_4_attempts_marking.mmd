@@ -1,0 +1,44 @@
+erDiagram
+    ATTEMPT {
+        int attempt_id PK
+        timestamp checked_in_at
+        timestamp submitted_at
+    }
+    ANSWER {
+        int position PK "partial key"
+        int answer_id UK "surrogate alternate key"
+        string selected_label
+        decimal numeric_response
+        string text_response
+        timestamp answered_at
+    }
+    MARKING_PASS {
+        int pass_no PK "partial key"
+        decimal points
+        timestamp marked_at
+    }
+    APPEAL {
+        int appeal_id PK
+        string reason
+        timestamp submitted_at
+        string status "PENDING, ACCEPTED, REJECTED"
+        timestamp decided_at
+    }
+    AUDIT_LOG {
+        bigint log_id PK
+        string table_name
+        string record_key
+        string column_name
+        string old_value
+        string new_value
+        string changed_by
+        timestamp changed_at
+    }
+    REGISTRATION ||..o| ATTEMPT : "produces"
+    ATTEMPT ||--o{ ANSWER : "contains"
+    EXAM_QUESTION ||--o{ ANSWER : "is answered in"
+    ANSWER ||--o{ MARKING_PASS : "is marked by"
+    INSTRUCTOR |o..o{ MARKING_PASS : "marks"
+    ANSWER ||..o| APPEAL : "is appealed by"
+    INSTRUCTOR |o..o{ APPEAL : "decides"
+    APPEAL |o..o| MARKING_PASS : "allows"
