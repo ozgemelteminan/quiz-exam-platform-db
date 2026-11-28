@@ -5,7 +5,8 @@
 #
 # Usage:  tests/mutation_check.sh <scratch_database>
 #
-# Builds schema exam once (./build.sh), then for every constraint in the
+# Builds schema exam once (sql/00_reset.sql, sql/01_schema.sql and the
+# constraint tests, without sample data), then for every constraint in the
 # catalog (CHECK, UNIQUE, PRIMARY KEY, FOREIGN KEY, partial unique index,
 # NOT NULL column) runs one psql script in a transaction that is rolled back:
 #   1. remove that one constraint
@@ -27,10 +28,10 @@
 #                   primary-key column; the PK tests cover these columns)
 #   ERROR           the removal failed or could not be verified, or the run
 #                   failed for another reason (infrastructure problem)
-# The script also checks that the mutation targets are exactly the 248
+# The script also checks that the mutation targets are exactly the 249
 # entries of the fixed inventory in tests/schema_constraints.sql.
 # Exit code 0 only if every applicable mutant is KILLED and there is no ERROR.
-# Takes a few minutes. Use a scratch database: it runs ./build.sh on it.
+# Takes a few minutes. Use a scratch database: it drops and rebuilds schema exam.
 # =====================================================================
 set -uo pipefail
 
@@ -45,13 +46,21 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1 -d "$DB")
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-./build.sh "$DB" > "$WORK/build.log" 2>&1 || { echo "ERROR: ./build.sh failed (see below)" >&2; tail -20 "$WORK/build.log" >&2; exit 1; }
+# schema only: the constraint tests need an empty schema exam (build.sh also loads the sample data)
+"${PSQL[@]}" --single-transaction -v in_build=1 -f sql/00_reset.sql -f sql/01_schema.sql -f tests/schema_constraints.sql \
+  > "$WORK/build.log" 2>&1 || { echo "ERROR: the schema build or its constraint tests failed (see below)" >&2; tail -20 "$WORK/build.log" >&2; exit 1; }
 
 # one line per mutant: kind|target|removal SQL|verification SQL (true = removed)
 if ! MUTANTS=$("${PSQL[@]}" -At -F '|' <<'SQL'
 SELECT CASE c.contype WHEN 'c' THEN 'CHECK' WHEN 'u' THEN 'UNIQUE' WHEN 'p' THEN 'PK' ELSE 'FK' END,
        c.conname,
-       format('ALTER TABLE %s DROP CONSTRAINT %I CASCADE', c.conrelid::regclass, c.conname),
+       -- a domain constraint (email_address_format). PostgreSQL 16.15 then refuses the next
+       -- SAVEPOINT in the same transaction ("cannot start a subtransaction when there are
+       -- unprocessed inval messages"); the ANALYZE of a table that uses the domain avoids that.
+       -- It only collects statistics and changes no constraint.
+       CASE WHEN c.contypid <> 0
+              THEN format('ALTER DOMAIN %s DROP CONSTRAINT %I; ANALYZE exam.instructor', c.contypid::regtype, c.conname)
+            ELSE format('ALTER TABLE %s DROP CONSTRAINT %I CASCADE', c.conrelid::regclass, c.conname) END,
        format('SELECT NOT EXISTS (SELECT 1 FROM pg_constraint WHERE connamespace = %L::regnamespace AND conname = %L)', 'exam', c.conname)
 FROM pg_constraint c
 WHERE c.connamespace = 'exam'::regnamespace AND c.contype IN ('c', 'u', 'p', 'f')

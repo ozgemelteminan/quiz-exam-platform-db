@@ -7,6 +7,7 @@ CHECK           appeal_decided_at                                            KIL
 CHECK           appeal_decided_by                                            KILLED (decided appeal needs decided_by )
 CHECK           appeal_status_check                                          KILLED (appeal.status domain )
 CHECK           attempt_submitted_after_check_in                             KILLED (attempt cannot be submitted before check-in )
+CHECK           email_address_format                                         KILLED (instructor.email format (domain email_address) )
 CHECK           enrolment_status_check                                       KILLED (enrolment.status domain )
 CHECK           exam_duration_minutes_check                                  KILLED (exam.duration_minutes > 0 )
 CHECK           exam_exam_type_check                                         KILLED (exam.exam_type domain )
@@ -247,5 +248,5 @@ UNIQUE          room_room_code_key                                           KIL
 UNIQUE          student_student_no_key                                       KILLED (student.student_no unique )
 UNIQUE          topic_topic_code_key                                         KILLED (topic.topic_code unique )
 ----
-targets: 248 (inventory: 248)
-killed: 214 (behavioural: 82, coverage gate: 132)   survived: 0   not applicable: 34   errors: 0
+targets: 249 (inventory: 249)
+killed: 215 (behavioural: 83, coverage gate: 132)   survived: 0   not applicable: 34   errors: 0

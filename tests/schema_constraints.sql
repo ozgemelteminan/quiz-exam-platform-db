@@ -214,6 +214,10 @@ END $$;
 -- =====================================================================
 -- Negative tests: CHECK constraints
 -- =====================================================================
+SELECT pg_temp.expect_error('instructor.email format (domain email_address)', '23514', 'email_address_format',
+  $$UPDATE instructor SET email = 'can.aksoy.pusula.example' WHERE instructor_id = 1$$);
+SELECT pg_temp.expect_error('student_email.email format (domain email_address)', '23514', 'email_address_format',
+  $$INSERT INTO student_email VALUES ('ayse kaya@mail.example', 1)$$);
 SELECT pg_temp.expect_error('room.seat_count > 0', '23514', 'room_seat_count_check',
   $$INSERT INTO room (campus_id, room_code, building, seat_count) VALUES (1, 'KDK-X', 'A Block', 0)$$);
 SELECT pg_temp.expect_error('instructor cannot coordinate himself', '23514', 'instructor_not_own_coordinator',
@@ -634,6 +638,7 @@ INSERT INTO expected_targets VALUES
   ('department_head_instructor_id_key', false),
   ('department_name_key', false),
   ('department_pkey', false),
+  ('email_address_format', false),
   ('enrolment_course_id_fkey', false),
   ('enrolment_pkey', false),
   ('enrolment_status_check', false),

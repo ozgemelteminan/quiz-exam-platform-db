@@ -7,11 +7,21 @@
 -- unique indexes. Rules that need several rows or tables (requirements.md
 -- section 4: triggers and procedures) are added in a later file.
 --
--- Run through build.sh (it drops and recreates schema exam first).
+-- Run through build.sh, after sql/00_reset.sql (which drops schema exam).
 -- =====================================================================
 
 CREATE SCHEMA exam;
 SET search_path = exam;
+
+-- ---------------------------------------------------------------------
+-- Domain
+-- ---------------------------------------------------------------------
+
+-- E-mail addresses of instructors and students follow one format rule.
+-- A domain keeps the rule in one place instead of two copies of the same
+-- CHECK (local part, "@", domain with at least one dot, no spaces).
+CREATE DOMAIN email_address AS text
+  CONSTRAINT email_address_format CHECK (VALUE ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$');
 
 -- ---------------------------------------------------------------------
 -- Organization and people
@@ -46,7 +56,7 @@ CREATE TABLE instructor (
   coordinator_id int  REFERENCES instructor,       -- NULL exactly for heads (A2, trigger later)
   first_name     text NOT NULL,
   last_name      text NOT NULL,
-  email          text NOT NULL UNIQUE,
+  email          email_address NOT NULL UNIQUE,
   hired_on       date NOT NULL,
   CONSTRAINT instructor_not_own_coordinator CHECK (coordinator_id <> instructor_id),
   CONSTRAINT instructor_id_department_uk UNIQUE (instructor_id, department_id)
@@ -69,7 +79,7 @@ CREATE TABLE student (
 
 -- multi-valued attribute; under A3 an e-mail belongs to one student
 CREATE TABLE student_email (
-  email       text PRIMARY KEY,
+  email       email_address PRIMARY KEY,
   student_id  int  NOT NULL REFERENCES student
 );
 
