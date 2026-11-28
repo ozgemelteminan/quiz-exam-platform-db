@@ -11,8 +11,9 @@
 #   it) and the project roles (which belong to the whole cluster; see
 #   sql/00_reset.sql).
 # * The whole build is ONE transaction (psql --single-transaction,
-#   -v ON_ERROR_STOP=1): reset, schema, constraint tests, sample data and
-#   its checks (later also views, functions, triggers and security).
+#   -v ON_ERROR_STOP=1): reset, schema, constraint tests, views, sample
+#   data and the checks of the data and the views (later also functions,
+#   triggers and security).
 #   If any step fails, everything is rolled back and the previous state
 #   is kept unchanged.
 # * The database must be named explicitly (no PGDATABASE fallback).
@@ -39,10 +40,12 @@ STEPS=(
   -f sql/00_reset.sql
   -f sql/01_schema.sql
   -f tests/schema_constraints.sql    # on the empty schema; rolled back
+  -f sql/04_views.sql
   -f sql/06_seed.sql
   -f tests/invariants.sql            # business rules on the sample data
   -f tests/seed_checks.sql           # volumes, 2026 window, order of events
-  # next: views and their checks
+  -f tests/views_check.sql           # views + WITH CHECK OPTION demo; rolled back
+  # Final milestone: 02_functions, 03_triggers, 05_security, 07_indexes
 )
 
 TARGET=$("${PSQL[@]}" -At -c "SELECT current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket') || ':' || current_setting('port')")

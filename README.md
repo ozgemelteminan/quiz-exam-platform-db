@@ -7,10 +7,10 @@ Scenario: S2 — Quiz & Exam Platform
 - **Student:** Özge Meltem İnan (123200086)
 
 Pusula Academy is a private vocational academy with three campuses (İstanbul-Kadıköy,
-Ankara-Çankaya, İzmir-Bornova). This repository contains the database design and, in later
-milestones, the PostgreSQL implementation of its quiz and exam platform: a question bank with
-versioned questions, exams and sessions, a seat ledger, registrations and fees, attempts and
-marking, appeals, finalization and auditing.
+Ankara-Çankaya, İzmir-Bornova). This repository contains the database design and the
+PostgreSQL implementation of its quiz and exam platform: a question bank with versioned
+questions, exams and sessions, a seat ledger, registrations and fees, attempts and marking,
+appeals, finalization and auditing.
 
 ![ER overview](docs/img/er_overview.png)
 
@@ -19,7 +19,7 @@ marking, appeals, finalization and auditing.
 | Milestone | Scope | Status |
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
-| M2 (tag `m2`, due 13 Dec 2026) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | In progress: schema with all declarative constraints, constraint tests and `build.sh` done; sample data, views, queries and the trigger/procedure part of the business rules pending |
+| M2 (tag `m2`, due 13 Dec 2026) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Done, not tagged yet: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
 | Later milestones | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments | Not started |
 
 ## Where to find each part (M1)
@@ -38,44 +38,129 @@ marking, appeals, finalization and auditing.
 
 ## Building the database
 
-Requires PostgreSQL 14 or newer and `psql` on the PATH. Use a database dedicated to this
-project:
+Requires PostgreSQL 16 or 17 (tested on 16.15) and `psql` on the PATH. Use an empty database
+dedicated to this project:
 
 ```bash
 createdb cmpe351_dev            # once
-./build.sh cmpe351_dev          # rebuilds schema exam and validates it
+./build.sh cmpe351_dev          # builds everything and validates it
 ```
 
-- `build.sh` runs `DROP SCHEMA exam CASCADE` and rebuilds the schema. CASCADE also removes
-  objects in **other** schemas that depend on schema `exam` (for example a view elsewhere that
-  selects from `exam.student`), so do not point it at a shared database.
-- The build steps run in **one transaction**: drop, schema and tests. If any of them fails,
-  nothing is committed and the previous schema `exam` stays as it was.
+- `build.sh` creates everything in an empty database with `psql -v ON_ERROR_STOP=1`. It can be
+  run again on the same database: its first step, `sql/00_reset.sql`, drops only schema `exam`
+  and the project roles. `DROP SCHEMA exam CASCADE` also removes objects in **other** schemas
+  that depend on schema `exam` (for example a view elsewhere that selects from `exam.student`),
+  so do not point it at a shared database.
+- Roles belong to the whole PostgreSQL **cluster**, not to one database, so a dedicated database
+  does not protect roles of other projects that use the same generic names (`lecturer`,
+  `auditor`, …). The assignment requires the reset to drop the project roles, so
+  `sql/00_reset.sql` drops a role only if it carries this project's marker comment (set when
+  `05_security.sql` creates the roles in the Final milestone). If a role with one of the seven
+  names exists without the marker, the build stops and changes nothing. Build in a PostgreSQL
+  cluster dedicated to this project (for example a local one), or remove such a role yourself
+  if it is a leftover of this project. If a project role still owns objects or has privileges
+  in **another** database of the cluster, the build also stops with PostgreSQL's message.
+- The build steps run in **one transaction**: reset, schema and tests. If any of them fails,
+  nothing is committed and the previous state stays as it was. The script prints the build time
+  (the assignment requires under 2 minutes).
 - After the commit, `build.sh` runs one read-only query to report the table count. It is
   outside the transaction: if it fails, the new schema is already committed, and the script
   says so and exits with 1.
+- Build steps, in order: `sql/00_reset.sql`, `sql/01_schema.sql`, `tests/schema_constraints.sql`
+  (on the empty schema; rolled back), `sql/04_views.sql`, `sql/06_seed.sql`,
+  `tests/invariants.sql`, `tests/seed_checks.sql` and `tests/views_check.sql` (both rolled back).
+  The whole build takes about 2 seconds.
 - The constraint tests run on the empty schema, right after it is created and before any data
   (they insert a fixture with fixed ids and roll it back).
+- The queries are not part of the build. After building, run them with
+  `psql -X -v ON_ERROR_STOP=1 -d cmpe351_dev -f sql/10_queries.sql` and check them with
+  `tests/query_counts.sh cmpe351_dev`.
 
 ### What the tests check
 
 | File | What it checks |
 |---|---|
-| `tests/schema_constraints.sql` | A business-rule-consistent fixture with rows in all 25 tables; then a negative test for **every** declarative constraint: 46 CHECK, 18 UNIQUE, 25 PRIMARY KEY, 35 FOREIGN KEY, 4 partial unique indexes and 120 NOT NULL columns (248 in total). A test passes only if the expected constraint, by name, rejects the row. The two UNIQUE constraints that are supersets of a primary key (targets of composite FKs) cannot be violated on their own; they are required to exist. A fixed inventory of the 248 constraints makes the run fail if any of them is missing from the schema or if the schema has a constraint the inventory does not list. 265 checks in total. |
-| `tests/invariants.sql` | 28 cross-table business-rule checks that the declarative schema cannot enforce yet: ledger sums, totals, payments, status and timestamp consistency, appeal window, question-type consistency of keys and responses, and automatic marking (the first pass of a choice, numeric or blank open-ended answer exists once the attempt is submitted, has no marker, and awards full points or 0 as the key says; blank = 0, A13). Read-only; used for the fixture now and for the sample data later. Not covered yet: audit-log completeness (BR11), privileges (BR12) and the order of status changes (BR3), which need the triggers and roles of a later milestone. |
-| `tests/mutation_check.sh` | Removes each of the 248 constraints in turn (in a rolled-back transaction), verifies in the catalog that it is really gone, runs the tests and classifies the result as KILLED, SURVIVED, NOT APPLICABLE or ERROR. It fails if the catalog query fails, returns nothing, or does not match the inventory. Last run: 214 killed, 0 survived, 0 errors; 34 not applicable (NOT NULL on primary-key columns cannot be removed in PostgreSQL; the PK tests cover them). Of the 214, 82 were caught by a behavioural test (a negative test or an invariant failed) and 132 by the coverage gate: the PK, FK and NOT NULL tests are generated from the catalog, so a removed constraint is not tested at all, and the fixed inventory reports it as missing. Coverage-gate kills prove that a constraint is gone; they do not show what a violating row would do without it. Output: `tests/mutation_check.out`. Run it on a scratch database: `tests/mutation_check.sh <scratch_db>`. |
+| `tests/schema_constraints.sql` | A business-rule-consistent fixture with rows in all 25 tables; then constraint tests and structural coverage checks for the 249 declarative constraints: hand-written negative tests for the CHECK, UNIQUE and partial-unique constraints and the business foreign keys, tests generated from the catalog for every PRIMARY KEY, FOREIGN KEY and NOT NULL column, and a coverage gate against a fixed inventory. The constraints are 47 CHECK (one of them the domain `email_address`, used by `instructor.email` and `student_email.email`), 18 UNIQUE, 25 PRIMARY KEY, 35 FOREIGN KEY, 4 partial unique indexes and 120 NOT NULL columns (249 in total). A test passes only if the expected constraint, by name, rejects the row. The two UNIQUE constraints that are supersets of a primary key (targets of composite FKs) cannot be violated on their own; they are required to exist. A fixed inventory of the 249 constraints makes the run fail if any of them is missing from the schema or if the schema has a constraint the inventory does not list. 267 checks in total. |
+| `tests/invariants.sql` | 28 cross-table business-rule checks that the declarative schema cannot enforce yet: ledger sums, totals, payments, status and timestamp consistency, appeal window, question-type consistency of keys and responses, and automatic marking (the first pass of a choice, numeric or blank open-ended answer exists once the attempt is submitted, has no marker, and awards full points or 0 as the key says; blank = 0, A13). Read-only; run on the test fixture and on the sample data. Not in this file: the audit log (BR11, checked on the sample data by `tests/seed_checks.sql`), the key masking (BR12, `tests/views_check.sql`) and the order of status changes (BR3), which needs the triggers of the Final milestone. |
+| `tests/seed_checks.sql` | The sample data: the S2 minimum volumes, one answer per exam question of every attempt, all activity inside 2026 (only SCHEDULED January 2027 sessions start later), the order of events (nothing happens before what it depends on: versions before exams, sessions opened before registration, check-in before answers, marking before finalization, appeals after finalization, payments after registration, and so on) the audit log (an answer-key correction comes after the version it corrects; each change starts from the value the previous change left; the last audited value is the current grade, awarded total or key; every grade and every marked answer has an audit trail, one audit row per marking pass) and simple realism rules (no placeholder names, no fee of 0). Five negative tests break the audit log (a key correction dated before its version, a grade change that breaks the old/new chain, a marked answer without audit rows, a missing intermediate row, a graded registration without its grade audit) and show that each is reported. Rolled back. |
+| `tests/views_check.sql` | Each view against the base tables (one row per session / exam question, free seats = ledger = capacity − registered, no understaffed session, upcoming = SCHEDULED sessions of PUBLISHED exams, audit values of answer keys hidden); a negative test that a future session of a DRAFT exam is not listed as upcoming; the BR12 key masking with two probe roles created for the test (a member of `lecturer` sees the keys of CLOSED exams only, any other role sees no keys; a negative control with the role check removed is caught); and the `WITH CHECK OPTION` demonstration: a valid update through `v_active_questions` is accepted, an update that would retire the question through the view is rejected with SQLSTATE 44000. Rolled back. |
+| `tests/query_counts.sh` | Runs each query block of `sql/10_queries.sql` as written and compares its row count with the "Expected rows" comment above it (22 blocks: Q1–Q20 with 3a/3b and 15a/15b). A matching row count does not prove that a query is right, so it then runs `tests/query_semantics.sql`: Q1 and Q5, taken from the file, are compared with references written in a different way (Q1: expected score as of the exam's reference time, and a DRAFT exam without questions is listed; Q5: top 3 by the exact average), each with a negative control showing that the earlier formula would give a different result on this data. Run after the build: `tests/query_counts.sh <db>`. |
+| `tests/mutation_check.sh` | Removes each of the 249 constraints in turn (in a rolled-back transaction), verifies in the catalog that it is really gone, runs the tests and classifies the result as KILLED, SURVIVED, NOT APPLICABLE or ERROR. It fails if the catalog query fails, returns nothing, or does not match the inventory. Last run: 215 killed, 0 survived, 0 errors; 34 not applicable (NOT NULL on primary-key columns cannot be removed in PostgreSQL; the PK tests cover them). Of the 215, 83 were caught by a behavioural test (a negative test or an invariant failed) and 132 by the coverage gate: the PK, FK and NOT NULL tests are generated from the catalog, so a removed constraint is not tested at all, and the fixed inventory reports it as missing. Coverage-gate kills prove that a constraint is gone; they do not show what a violating row would do without it. Output: `tests/mutation_check.out`. Run it on a scratch database: `tests/mutation_check.sh <scratch_db>`. |
 
 Notes:
 - The fixture's rows are always rolled back. Identity sequences are not transactional in
   PostgreSQL, so the tests reset them to 1 at the end; data files then start from id 1.
 - Rules that need triggers, procedures or privileges (BR2, BR3, BR5–BR9, BR11, BR12; see
-  `docs/requirements.md` §4) are not part of the schema file yet.
+  `docs/requirements.md` §4) are not part of the schema file yet; the sample data satisfies
+  them, which `tests/invariants.sql` checks.
+- BR11 and BR12: what M2 tests and what the Final milestone adds.
+
+  | Rule | Tested in M2 | Final milestone |
+  |---|---|---|
+  | BR11 audit log | Consistency of the audit rows in the sample data (`tests/seed_checks.sql`): chronology, old/new chains, last value = current value, one row per marking pass, every grade audited; five negative tests | The audit triggers that write these rows (jsonb old/new values, `current_user`, `now()`), and tests that changes made through the database are audited |
+  | BR12 answer keys | Masking in `v_exam_paper` with probe roles created for the test (`tests/views_check.sql`), with a negative control | `05_security.sql`: the seven roles, `REVOKE` from `PUBLIC`, `SELECT` on `answer_key` only for `lecturer` and `exam_admin`; `sql/21_security_tests.sql` with `SET ROLE` |
+
+## Sample data (Part D)
+
+`sql/06_seed.sql` is generated by `scripts/generate_seed.py` (Python 3, standard library only;
+texts in `scripts/seed_content.py`). The generator is deterministic, so it always writes the same
+file: `python3 scripts/generate_seed.py` regenerates it, and `python3 scripts/generate_seed.py
+--check` tells whether the file is up to date. The data loads with `COPY` and simulates the 2026
+year of Pusula Academy:
+
+- 8 spring courses (midterms in April, finals in June, retakes at the end of June for students
+  who failed or missed the final) and 7 fall courses (midterms in November, finals in December;
+  three finals are in January 2027 and their registration is open in December), plus
+  certificate exams in May, November, December and January 2027;
+- a question bank from autumn 2025; 40 questions of topics shared by a spring and a fall course
+  got a second version in July 2026, and some default points changed in August 2026, while old
+  exams keep their points (BR4); ten questions were retired in September;
+- students register, cancel and register again, check in, answer, get marked automatically or by
+  lecturers (with moderation passes), appeal within 7 days, pay fees in one or two parts, on time
+  or late; every seat change is in the ledger and every change of points and grades in the
+  audit log;
+- eight students joined in December and have not registered for an exam yet.
+
+| Data | S2 minimum | Generated |
+|---|---|---|
+| Campuses / rooms / departments / instructors | 3 / 12 / 5 / 30 | 3 / 12 / 5 / 30 |
+| Students (cities) / courses / enrolments | 200 (8) / 15 / 800 | 220 (14) / 15 / 858 |
+| Topics / questions (two versions) / options | 30 / 250 (30) / 600 | 33 / 279 (40) / 708 |
+| Exams / exam questions | 30 / 300 | 42 / 428 |
+| Sessions / proctor assignments | 40 / 70 | 119 / 161 |
+| Registrations / attempts | 600 / 550 | 1,654 / 1,421 |
+| Answers | one per exam question of every attempt | 14,562 |
+| Payments / appeals | 100 / 50 | 182 / 68 |
+| Seat ledger | consistent | 1,851 rows |
+
+The derived values (`exam_session.free_seats`, `exam.total_points`, the audit log) are written
+directly for now. When the triggers of the Final milestone maintain them, the generator will be
+adapted so that the triggers produce the same values.
+
+## Views and queries
+
+- `sql/04_views.sql`: the required views `v_session_occupancy`, `v_upcoming_sessions`,
+  `v_monthly_results`, `v_student_fees` and `v_exam_paper` (hides the answer key, BR12: the key
+  columns are filled only for CLOSED exams and only for users who can use the privileges of
+  `lecturer` or `exam_admin`; before 05_security.sql creates those roles nobody sees keys),
+  the updatable view `v_active_questions` with
+  `WITH CHECK OPTION`, and `v_audit_log`, which hides the values of answer-key changes.
+- `sql/10_queries.sql`: the 20 queries of the S2 catalog, each a single `SELECT` with the
+  business question and the expected number of rows on the sample data in a comment. Months and
+  quarters are Europe/Istanbul calendar periods, so the results do not depend on the session's
+  TimeZone. Queries 9 and 12 ("upcoming" = SCHEDULED sessions of PUBLISHED exams, as in
+  `v_upcoming_sessions`) use `now()`; their row counts hold until the first January 2027 session
+  starts (11 Jan 2027, 09:30). Query 1 uses only marking passes made before the exam's reference
+  time, and its expected score is NULL when no question has a history.
 
 ## Repository layout
 
 ```
 README.md
-build.sh               rebuilds schema exam and runs the tests
+build.sh               builds everything in an empty database and runs the tests
+scripts/
+  generate_seed.py     deterministic generator of sql/06_seed.sql (--check: is the file up to date?)
+  seed_content.py      names, courses, topics and question texts used by the generator
 docs/
   requirements.md      Part A1–A2
   er_model.md          Part A3–A4
@@ -84,11 +169,19 @@ docs/
   img/                 PNG exports of all diagrams
   diagrams/            Mermaid sources of the PNGs, mermaid_config.json, make_er_views.py
 sql/
-  01_schema.sql        M2: all 25 tables with keys, foreign keys, CHECKs, partial unique indexes
+  00_reset.sql         drops only schema exam and the project roles (first build step)
+  01_schema.sql        M2: domain and all 25 tables with keys, foreign keys, CHECKs, partial unique indexes
+  04_views.sql         M2: the five required views, the WITH CHECK OPTION view, v_audit_log
+  06_seed.sql          M2: sample data for 2026 (generated)
+  10_queries.sql       M2: queries 1–20 with expected row counts
   b2_lossless_check.sql  M1 B2: sample data, FD checks, two-way EXCEPT ALL check, assertions
 tests/
   schema_constraints.sql  fixture + a negative test for every declarative constraint (rolled back)
   invariants.sql          cross-table business-rule checks for any data set
+  seed_checks.sql         volumes, 2026 window, order of events and realism of the sample data
+  views_check.sql         view checks and the WITH CHECK OPTION demonstration (rolled back)
+  query_counts.sh         compares each query's row count with its documented count, then runs:
+  query_semantics.sql     content checks of Q1 and Q5 against independent references
   mutation_check.sh       removes each constraint and confirms the tests catch it
   mutation_check.out      output of the last mutation run
 ```
