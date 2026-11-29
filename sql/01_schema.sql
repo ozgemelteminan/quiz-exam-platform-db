@@ -129,8 +129,8 @@ CREATE TABLE question_version (
   question_id  int         NOT NULL REFERENCES question,
   version_no   int         NOT NULL CHECK (version_no >= 1),
   stem         text        NOT NULL,
-  numeric_unit text,                               -- NUMERIC questions only (trigger later)
-  max_words    int         CHECK (max_words > 0),  -- OPEN_ENDED questions only (trigger later)
+  numeric_unit text,                               -- NUMERIC questions only (trg_version_insert)
+  max_words    int         CHECK (max_words > 0),  -- OPEN_ENDED questions only (trg_version_insert)
   created_by   int         NOT NULL REFERENCES instructor,
   created_at   timestamptz NOT NULL,
   PRIMARY KEY (question_id, version_no)
@@ -327,8 +327,8 @@ CREATE TABLE audit_log (
   table_name  text        NOT NULL,
   record_key  text        NOT NULL,
   column_name text        NOT NULL,
-  old_value   text,
-  new_value   text,
-  changed_by  text        NOT NULL DEFAULT session_user,
+  old_value   jsonb,                               -- BR11: values as jsonb (NULL = no value)
+  new_value   jsonb,
+  changed_by  text        NOT NULL DEFAULT session_user,  -- the logged-in user (see 03_triggers.sql)
   changed_at  timestamptz NOT NULL DEFAULT now()
 );

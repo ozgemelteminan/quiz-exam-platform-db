@@ -26,6 +26,7 @@ maintain free_seats, exam totals and the audit log themselves. This file
 writes the final values directly; it will be adapted when the triggers exist.
 """
 import datetime as dt
+import json
 import math
 import os
 import random
@@ -892,6 +893,8 @@ payments.sort(key=lambda p: p['at'])
 # ---------------------------------------------------------------------
 # Audit log (BR11): awarded-point changes, grades, answer-key corrections
 # ---------------------------------------------------------------------
+# old_value / new_value are jsonb: numbers are written as JSON numbers (e.g. 18.50),
+# texts as JSON strings
 running = {}
 for p in sorted(passes, key=lambda p: (p['at'], p['answer'], p['no'])):
     old = running.get(p['answer'])
@@ -923,7 +926,8 @@ for q, v, day in key_fixes:
     when = office_time(day)
     assert when > v['created'], 'a key correction cannot precede its version'
     old = v['key']['model'].split(' A full answer')[0]
-    audit.append(('answer_key', f'question {q["code"]} version {v["no"]}', 'model_answer', old, v['key']['model'],
+    audit.append(('answer_key', f'question {q["code"]} version {v["no"]}', 'model_answer', json.dumps(old, ensure_ascii=False),
+                  json.dumps(v['key']['model'], ensure_ascii=False),
                   INSTR[COURSE[topic_course[q['tcode']]]['instr']]['login'], when))
 audit.sort(key=lambda a: a[6])
 
@@ -993,6 +997,20 @@ BEGIN;
 SET LOCAL search_path = exam;
 """)
 
+SEED_TABLES = ['campus', 'room', 'department', 'instructor', 'student', 'student_email', 'course', 'enrolment', 'topic',
+          'question', 'question_version', 'question_option', 'answer_key', 'exam', 'exam_question', 'exam_session',
+          'proctor_assignment', 'registration', 'payment', 'seat_movement', 'attempt', 'answer', 'appeal',
+          'marking_pass', 'audit_log']
+out.append('''-- The data is a finished history with its own timestamps (the OPEN ledger rows,
+-- grades, audit rows, ...). The business-rule triggers of 03_triggers.sql would
+-- rewrite parts of it with the current time, so they are switched off while it
+-- loads and switched on again at the end; foreign keys stay checked (DISABLE
+-- TRIGGER USER keeps the constraint triggers). tests/invariants.sql and
+-- tests/seed_checks.sql then prove that the loaded data satisfies the rules,
+-- and every later change goes through the triggers.''')
+for t in SEED_TABLES:
+    out.append(f'ALTER TABLE exam.{t} DISABLE TRIGGER USER;')
+out.append('')
 out.append(copy('campus', ['campus_id', 'name', 'city', 'district'], [c[:4] for c in CAMPUSES]))
 out.append(copy('room', ['room_id', 'campus_id', 'room_code', 'building', 'seat_count'],
                 [(r['id'], r['campus'], r['code'], r['building'], r['seats']) for r in rooms]))
@@ -1053,6 +1071,12 @@ seqs = [('campus', 'campus_id'), ('room', 'room_id'), ('department', 'department
         ('exam', 'exam_id'), ('exam_session', 'session_id'), ('registration', 'registration_id'), ('payment', 'payment_id'),
         ('seat_movement', 'movement_id'), ('attempt', 'attempt_id'), ('answer', 'answer_id'), ('appeal', 'appeal_id'),
         ('audit_log', 'log_id')]
+out.append('-- check the deferred department <-> instructor foreign keys now: ALTER TABLE')
+out.append('-- refuses to run while deferred trigger events are pending')
+out.append('SET CONSTRAINTS ALL IMMEDIATE;')
+for t in SEED_TABLES:
+    out.append(f'ALTER TABLE exam.{t} ENABLE TRIGGER USER;')
+out.append('')
 out.append('-- identity columns continue after the loaded ids')
 out.append('DO $$')
 out.append('BEGIN')

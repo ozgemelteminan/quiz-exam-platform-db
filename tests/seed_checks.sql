@@ -68,7 +68,7 @@ BEGIN
     ORDER BY record_key, changed_at DESC, log_id DESC) l
   JOIN exam.question q ON q.question_code = split_part(l.record_key, ' ', 2)
   JOIN exam.answer_key k ON k.question_id = q.question_id AND k.version_no::text = split_part(l.record_key, ' ', 4)
-  WHERE k.model_answer IS DISTINCT FROM l.new_value;
+  WHERE k.model_answer IS DISTINCT FROM l.new_value #>> '{}';
   IF n > 0 THEN problems := problems || format(E'\n  audit: last audited model answer differs from the key: %s', n); END IF;
 
   -- every grade and every marked answer has its audit trail
@@ -261,7 +261,7 @@ BEGIN
   FROM exam.question q JOIN exam.question_version v USING (question_id)
   WHERE v.version_no = 2 ORDER BY q.question_id LIMIT 1;
   INSERT INTO exam.audit_log (table_name, record_key, column_name, old_value, new_value, changed_by, changed_at)
-  VALUES ('answer_key', 'question ' || qcode || ' version 2', 'model_answer', 'x', 'y', 'seed_checks', vcreated - interval '1 day')
+  VALUES ('answer_key', 'question ' || qcode || ' version 2', 'model_answer', '"x"', '"y"', 'seed_checks', vcreated - interval '1 day')
   RETURNING log_id INTO id;
   res := pg_temp.audit_problems();
   DELETE FROM exam.audit_log WHERE log_id = id;
@@ -275,7 +275,7 @@ BEGIN
   FROM exam.audit_log WHERE table_name = 'registration' AND column_name = 'final_score'
   ORDER BY record_key, changed_at DESC, log_id DESC LIMIT 1;
   INSERT INTO exam.audit_log (table_name, record_key, column_name, old_value, new_value, changed_by, changed_at)
-  VALUES ('registration', rkey, 'final_score', (last_new::numeric + 3)::text, (last_new::numeric + 4)::text,
+  VALUES ('registration', rkey, 'final_score', to_jsonb(last_new::numeric + 3), to_jsonb(last_new::numeric + 4),
           'seed_checks', '2026-12-31 23:00+03')
   RETURNING log_id INTO id;
   res := pg_temp.audit_problems();

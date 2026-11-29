@@ -345,8 +345,8 @@ erDiagram
         string table_name
         string record_key
         string column_name
-        string old_value
-        string new_value
+        jsonb old_value
+        jsonb new_value
         string changed_by
         timestamp changed_at
     }
@@ -519,8 +519,8 @@ erDiagram
         string table_name
         string record_key
         string column_name
-        string old_value
-        string new_value
+        jsonb old_value
+        jsonb new_value
         string changed_by
         timestamp changed_at
     }

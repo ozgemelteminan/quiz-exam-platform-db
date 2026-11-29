@@ -25,6 +25,39 @@ BEGIN;
 \endif
 SET LOCAL search_path = exam;
 
+-- The data is a finished history with its own timestamps (the OPEN ledger rows,
+-- grades, audit rows, ...). The business-rule triggers of 03_triggers.sql would
+-- rewrite parts of it with the current time, so they are switched off while it
+-- loads and switched on again at the end; foreign keys stay checked (DISABLE
+-- TRIGGER USER keeps the constraint triggers). tests/invariants.sql and
+-- tests/seed_checks.sql then prove that the loaded data satisfies the rules,
+-- and every later change goes through the triggers.
+ALTER TABLE exam.campus DISABLE TRIGGER USER;
+ALTER TABLE exam.room DISABLE TRIGGER USER;
+ALTER TABLE exam.department DISABLE TRIGGER USER;
+ALTER TABLE exam.instructor DISABLE TRIGGER USER;
+ALTER TABLE exam.student DISABLE TRIGGER USER;
+ALTER TABLE exam.student_email DISABLE TRIGGER USER;
+ALTER TABLE exam.course DISABLE TRIGGER USER;
+ALTER TABLE exam.enrolment DISABLE TRIGGER USER;
+ALTER TABLE exam.topic DISABLE TRIGGER USER;
+ALTER TABLE exam.question DISABLE TRIGGER USER;
+ALTER TABLE exam.question_version DISABLE TRIGGER USER;
+ALTER TABLE exam.question_option DISABLE TRIGGER USER;
+ALTER TABLE exam.answer_key DISABLE TRIGGER USER;
+ALTER TABLE exam.exam DISABLE TRIGGER USER;
+ALTER TABLE exam.exam_question DISABLE TRIGGER USER;
+ALTER TABLE exam.exam_session DISABLE TRIGGER USER;
+ALTER TABLE exam.proctor_assignment DISABLE TRIGGER USER;
+ALTER TABLE exam.registration DISABLE TRIGGER USER;
+ALTER TABLE exam.payment DISABLE TRIGGER USER;
+ALTER TABLE exam.seat_movement DISABLE TRIGGER USER;
+ALTER TABLE exam.attempt DISABLE TRIGGER USER;
+ALTER TABLE exam.answer DISABLE TRIGGER USER;
+ALTER TABLE exam.appeal DISABLE TRIGGER USER;
+ALTER TABLE exam.marking_pass DISABLE TRIGGER USER;
+ALTER TABLE exam.audit_log DISABLE TRIGGER USER;
+
 COPY exam.campus (campus_id, name, city, district) FROM stdin;
 1	Kadıköy Campus	İstanbul	Kadıköy
 2	Çankaya Campus	Ankara	Çankaya
@@ -40670,7 +40703,7 @@ COPY exam.audit_log (log_id, table_name, record_key, column_name, old_value, new
 2212	marking_pass	answer 1800	awarded_total	\N	5.00	james.whitfield	2026-04-11 11:21:00+03
 2213	marking_pass	answer 1494	awarded_total	\N	3.00	can.aksoy	2026-04-11 13:13:00+03
 2214	marking_pass	answer 2007	awarded_total	\N	7.00	anna.becker	2026-04-11 13:16:00+03
-2215	answer_key	question ACC-BS-09 version 1	model_answer	"asset" is a resource controlled by the company that is expected to bring future economic benefits; "liability" is a present obligation that the company expects to settle by giving up resources.	"asset" is a resource controlled by the company that is expected to bring future economic benefits; "liability" is a present obligation that the company expects to settle by giving up resources. A full answer states this difference clearly and gives one concrete example.	ayse.yilmaz	2026-04-11 13:40:00+03
+2215	answer_key	question ACC-BS-09 version 1	model_answer	"\\"asset\\" is a resource controlled by the company that is expected to bring future economic benefits; \\"liability\\" is a present obligation that the company expects to settle by giving up resources."	"\\"asset\\" is a resource controlled by the company that is expected to bring future economic benefits; \\"liability\\" is a present obligation that the company expects to settle by giving up resources. A full answer states this difference clearly and gives one concrete example."	ayse.yilmaz	2026-04-11 13:40:00+03
 2216	marking_pass	answer 1467	awarded_total	\N	4.50	can.aksoy	2026-04-11 14:59:00+03
 2217	marking_pass	answer 2025	awarded_total	\N	3.50	anna.becker	2026-04-11 14:59:00+03
 2218	marking_pass	answer 1233	awarded_total	\N	4.00	can.aksoy	2026-04-11 15:00:00+03
@@ -45306,7 +45339,7 @@ COPY exam.audit_log (log_id, table_name, record_key, column_name, old_value, new
 6848	marking_pass	answer 4807	awarded_total	3.50	2.50	can.aksoy	2026-06-13 09:32:00+03
 6849	marking_pass	answer 5767	awarded_total	\N	5.50	can.aksoy	2026-06-13 10:12:00+03
 6850	marking_pass	answer 6056	awarded_total	\N	4.00	anna.becker	2026-06-13 10:15:00+03
-6851	answer_key	question ACC-IS-09 version 1	model_answer	"revenue" is income earned from the ordinary activities of the company; "accrual basis" is recording income and expenses when they are earned or incurred, not when cash moves.	"revenue" is income earned from the ordinary activities of the company; "accrual basis" is recording income and expenses when they are earned or incurred, not when cash moves. A full answer states this difference clearly and gives one concrete example.	ayse.yilmaz	2026-06-13 10:15:00+03
+6851	answer_key	question ACC-IS-09 version 1	model_answer	"\\"revenue\\" is income earned from the ordinary activities of the company; \\"accrual basis\\" is recording income and expenses when they are earned or incurred, not when cash moves."	"\\"revenue\\" is income earned from the ordinary activities of the company; \\"accrual basis\\" is recording income and expenses when they are earned or incurred, not when cash moves. A full answer states this difference clearly and gives one concrete example."	ayse.yilmaz	2026-06-13 10:15:00+03
 6852	marking_pass	answer 6007	awarded_total	\N	4.00	anna.becker	2026-06-13 11:01:00+03
 6853	marking_pass	answer 4724	awarded_total	5.50	5.00	can.aksoy	2026-06-13 11:06:00+03
 6854	marking_pass	answer 6115	awarded_total	\N	4.00	anna.becker	2026-06-13 11:09:00+03
@@ -50287,7 +50320,7 @@ COPY exam.audit_log (log_id, table_name, record_key, column_name, old_value, new
 11829	marking_pass	answer 10568	awarded_total	\N	0.50	derya.bulut	2026-11-14 07:26:00+03
 11830	marking_pass	answer 10622	awarded_total	\N	2.00	murat.kaya	2026-11-14 07:32:00+03
 11831	marking_pass	answer 9875	awarded_total	3.50	2.50	james.whitfield	2026-11-14 09:02:00+03
-11832	answer_key	question ACC-BE-09 version 2	model_answer	"contribution margin" is the selling price minus the variable cost of one unit; "break-even point" is the sales volume at which total revenue equals total cost.	"contribution margin" is the selling price minus the variable cost of one unit; "break-even point" is the sales volume at which total revenue equals total cost. A full answer states this difference clearly and gives one concrete example.	mehmet.demir	2026-11-14 09:15:00+03
+11832	answer_key	question ACC-BE-09 version 2	model_answer	"\\"contribution margin\\" is the selling price minus the variable cost of one unit; \\"break-even point\\" is the sales volume at which total revenue equals total cost."	"\\"contribution margin\\" is the selling price minus the variable cost of one unit; \\"break-even point\\" is the sales volume at which total revenue equals total cost. A full answer states this difference clearly and gives one concrete example."	mehmet.demir	2026-11-14 09:15:00+03
 11833	marking_pass	answer 10082	awarded_total	\N	2.50	anna.becker	2026-11-14 10:08:00+03
 11834	marking_pass	answer 10190	awarded_total	\N	6.00	anna.becker	2026-11-14 11:33:00+03
 11835	marking_pass	answer 10469	awarded_total	6.50	7.50	serkan.aslan	2026-11-14 12:37:00+03
@@ -54680,6 +54713,35 @@ COPY exam.audit_log (log_id, table_name, record_key, column_name, old_value, new
 16222	registration	registration 1348	final_score	19.00	20.00	selin.koc	2026-12-28 00:14:00+03
 16223	marking_pass	answer 12486	awarded_total	2.50	3.50	selin.koc	2026-12-28 00:14:00+03
 \.
+
+-- check the deferred department <-> instructor foreign keys now: ALTER TABLE
+-- refuses to run while deferred trigger events are pending
+SET CONSTRAINTS ALL IMMEDIATE;
+ALTER TABLE exam.campus ENABLE TRIGGER USER;
+ALTER TABLE exam.room ENABLE TRIGGER USER;
+ALTER TABLE exam.department ENABLE TRIGGER USER;
+ALTER TABLE exam.instructor ENABLE TRIGGER USER;
+ALTER TABLE exam.student ENABLE TRIGGER USER;
+ALTER TABLE exam.student_email ENABLE TRIGGER USER;
+ALTER TABLE exam.course ENABLE TRIGGER USER;
+ALTER TABLE exam.enrolment ENABLE TRIGGER USER;
+ALTER TABLE exam.topic ENABLE TRIGGER USER;
+ALTER TABLE exam.question ENABLE TRIGGER USER;
+ALTER TABLE exam.question_version ENABLE TRIGGER USER;
+ALTER TABLE exam.question_option ENABLE TRIGGER USER;
+ALTER TABLE exam.answer_key ENABLE TRIGGER USER;
+ALTER TABLE exam.exam ENABLE TRIGGER USER;
+ALTER TABLE exam.exam_question ENABLE TRIGGER USER;
+ALTER TABLE exam.exam_session ENABLE TRIGGER USER;
+ALTER TABLE exam.proctor_assignment ENABLE TRIGGER USER;
+ALTER TABLE exam.registration ENABLE TRIGGER USER;
+ALTER TABLE exam.payment ENABLE TRIGGER USER;
+ALTER TABLE exam.seat_movement ENABLE TRIGGER USER;
+ALTER TABLE exam.attempt ENABLE TRIGGER USER;
+ALTER TABLE exam.answer ENABLE TRIGGER USER;
+ALTER TABLE exam.appeal ENABLE TRIGGER USER;
+ALTER TABLE exam.marking_pass ENABLE TRIGGER USER;
+ALTER TABLE exam.audit_log ENABLE TRIGGER USER;
 
 -- identity columns continue after the loaded ids
 DO $$
