@@ -43,12 +43,14 @@ STEPS=(
   -f sql/02_functions.sql            # functions and procedures
   -f sql/03_triggers.sql
   -f sql/04_views.sql
+  -f sql/05_security.sql             # roles, privileges, row-level security
   -f sql/06_seed.sql                 # loads with the triggers switched off, then on again
   -f tests/invariants.sql            # business rules on the sample data
   -f tests/seed_checks.sql           # volumes, 2026 window, order of events
   -f tests/views_check.sql           # views + WITH CHECK OPTION demo; rolled back
-  -f sql/20_tests.sql                # business-rule tests through the triggers; rolled back
-  # next: 05_security, 07_indexes
+  -f sql/20_tests.sql                # business-rule and procedure tests; rolled back
+  -f sql/21_security_tests.sql       # allowed and denied actions per role and login; rolled back
+  # next: 07_indexes
 )
 
 TARGET=$("${PSQL[@]}" -At -c "SELECT current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket') || ':' || current_setting('port')")

@@ -20,7 +20,7 @@ appeals, finalization and auditing.
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
 | M2 (tag `m2`) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Tagged: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
-| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Part 1 (business logic) is done: the three functions and the four procedures in `sql/02_functions.sql` (plus `cancel_registration` and `check_in`), the triggers for all business rules in `sql/03_triggers.sql`, and their tests in `sql/20_tests.sql`, including the G1 atomicity demonstrations. Next: roles and security, indexes and EXPLAIN, concurrency experiments, report |
+| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations) and security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`). Next: performance data, indexes and EXPLAIN, concurrency experiments, report |
 
 ## Where to find each part (M1)
 
@@ -55,8 +55,8 @@ createdb cmpe351_dev            # once
   does not protect roles of other projects that use the same generic names (`lecturer`,
   `auditor`, …). The assignment requires the reset to drop the project roles, so
   `sql/00_reset.sql` drops a role only if it carries this project's marker comment (set when
-  `05_security.sql` creates the roles in the Final milestone). If a role with one of the seven
-  names exists without the marker, the build stops and changes nothing. Build in a PostgreSQL
+  `05_security.sql` creates the roles). If a role with one of the nine names (seven roles, two
+  demo logins) exists without the marker, the build stops and changes nothing. Build in a PostgreSQL
   cluster dedicated to this project (for example a local one), or remove such a role yourself
   if it is a leftover of this project. If a project role still owns objects or has privileges
   in **another** database of the cluster, the build also stops with PostgreSQL's message.
@@ -68,9 +68,9 @@ createdb cmpe351_dev            # once
   says so and exits with 1.
 - Build steps, in order: `sql/00_reset.sql`, `sql/01_schema.sql`, `tests/schema_constraints.sql`
   (on the empty schema; rolled back), `sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/04_views.sql`,
-  `sql/06_seed.sql`, `tests/invariants.sql`, `tests/seed_checks.sql` and
-  `tests/views_check.sql` (both rolled back), `sql/20_tests.sql` (rolled back).
-  The whole build takes about 2 seconds.
+  `sql/05_security.sql`, `sql/06_seed.sql`, `tests/invariants.sql`, `tests/seed_checks.sql` and
+  `tests/views_check.sql` (both rolled back), `sql/20_tests.sql` and `sql/21_security_tests.sql`
+  (rolled back). The whole build takes about 3 seconds.
 - The constraint tests run on the empty schema, right after it is created and before any data
   and before the triggers (they insert a fixture with fixed ids and final states directly, which
   the triggers would refuse, and roll it back).
@@ -86,6 +86,9 @@ createdb cmpe351_dev            # once
 | `tests/invariants.sql` | 28 cross-table business-rule checks that the declarative schema cannot enforce yet: ledger sums, totals, payments, status and timestamp consistency, appeal window, question-type consistency of keys and responses, and automatic marking (the first pass of a choice, numeric or blank open-ended answer exists once the attempt is submitted, has no marker, and awards full points or 0 as the key says; blank = 0, A13). Read-only; run on the test fixture and on the sample data. Not in this file: the audit log (BR11, checked on the sample data by `tests/seed_checks.sql`), the key masking (BR12, `tests/views_check.sql`) and the order of status changes (BR3), which needs the triggers of the Final milestone. |
 | `tests/seed_checks.sql` | The sample data: the S2 minimum volumes, one answer per exam question of every attempt, all activity inside 2026 (only SCHEDULED January 2027 sessions start later), the order of events (nothing happens before what it depends on: versions before exams, sessions opened before registration, check-in before answers, marking before finalization, appeals after finalization, payments after registration, and so on) the audit log (an answer-key correction comes after the version it corrects; each change starts from the value the previous change left; the last audited value is the current grade, awarded total or key; every grade and every marked answer has an audit trail, one audit row per marking pass) and simple realism rules (no placeholder names, no fee of 0). Five negative tests break the audit log (a key correction dated before its version, a grade change that breaks the old/new chain, a marked answer without audit rows, a missing intermediate row, a graded registration without its grade audit) and show that each is reported. Rolled back. |
 | `sql/20_tests.sql` | Business-rule tests (Part H), on the sample data: for each rule, statements that try to break it and are refused (the database's message is printed with PASS) and valid operations that are accepted. Part 1 covers sessions, questions and exams (BR1, BR4, BR6, BR9, BR10, A4, A5, A8, A9, A12, A18, A22) through the triggers; part 2 follows registrations from registering to an appeal (BR2, BR3, BR5, BR7, BR8, BR11, A10, A11, A13, A15–A17); part 3 does the same through the procedures and checks the three functions against independent queries. G1: for `submit_attempt` and `finalize_session` a trigger created only for the test makes the last step fail, and the test shows that nothing the procedure had already written remains. The test sessions are dated relative to the current time, so the tests do not expire. Also: the triggers work whatever `search_path` the caller has. Rolled back. A21 (READ COMMITTED only) needs its own transaction and is shown with the concurrency experiments. |
+| `sql/21_security_tests.sql` | Security (Part I). With `SET ROLE`: for each of the seven roles at least one allowed and one denied action (`permission denied`, SQLSTATE 42501); a lecturer may change only difficulty and default points through `v_active_questions` (not the type or author: views run with their owner's rights); PUBLIC has no privilege in schema `exam`, also on a routine created after `05_security.sql`. As logins (`SET SESSION AUTHORIZATION`, which changes `session_user` like a real login): a student registers and cancels only for itself, sees only its own rows (RLS), gets nothing from `student_open_fees` for another student, cannot write into another student's attempt or appeal another student's answer, cannot read keys; a proctor checks in and submits only in its own sessions; a lecturer marks and decides appeals only in its own name (a parameter or a setting does not change the marker), and the audit log names the login; the clerk gets an attempt's score from `attempt_score` without reading the marking passes; a used answer key cannot be deleted, a correction is audited and hidden from the auditor; direct writes to free seats, session status, grades, the seat ledger and marking passes are denied; a temporary table named `registration` in front of the caller's `search_path` does not capture `register_for_session`. A denied test passes only with the expected message and SQLSTATE. Rolled back. |
+| `tests/login_demo.sh` | The two demo users through **real** logins (new TCP connections with a random password set for the run): allowed actions, and denied ones checked with their SQLSTATE. Afterwards the users get back exactly the password they had before (none, as built). Run it on a test or development database, after the build: `tests/login_demo.sh <db>`. |
+| `tests/privilege_matrix.sql` | Prints the privilege matrix (role × table/view/routine) from the catalog; its output is `docs/privileges.md`. |
 | `tests/views_check.sql` | Each view against the base tables (one row per session / exam question, free seats = ledger = capacity − registered, no understaffed session, upcoming = SCHEDULED sessions of PUBLISHED exams, audit values of answer keys hidden); a negative test that a future session of a DRAFT exam is not listed as upcoming; the BR12 key masking with two probe roles created for the test (a member of `lecturer` sees the keys of CLOSED exams only, any other role sees no keys; a negative control with the role check removed is caught); and the `WITH CHECK OPTION` demonstration: a valid update through `v_active_questions` is accepted, an update that would retire the question through the view is rejected with SQLSTATE 44000. Rolled back. |
 | `tests/query_counts.sh` | Runs each query block of `sql/10_queries.sql` as written and compares its row count with the "Expected rows" comment above it (22 blocks: Q1–Q20 with 3a/3b and 15a/15b). A matching row count does not prove that a query is right, so it then runs `tests/query_semantics.sql`: Q1 and Q5, taken from the file, are compared with references written in a different way (Q1: expected score as of the exam's reference time, and a DRAFT exam without questions is listed; Q5: top 3 by the exact average), each with a negative control showing that the earlier formula would give a different result on this data. Run after the build: `tests/query_counts.sh <db>`. |
 | `tests/mutation_check.sh` | Removes each of the 249 constraints in turn (in a rolled-back transaction), verifies in the catalog that it is really gone, runs the tests and classifies the result as KILLED, SURVIVED, NOT APPLICABLE or ERROR. It fails if the catalog query fails, returns nothing, or does not match the inventory. Last run: 215 killed, 0 survived, 0 errors; 34 not applicable (NOT NULL on primary-key columns cannot be removed in PostgreSQL; the PK tests cover them). Of the 215, 83 were caught by a behavioural test (a negative test or an invariant failed) and 132 by the coverage gate: the PK, FK and NOT NULL tests are generated from the catalog, so a removed constraint is not tested at all, and the fixed inventory reports it as missing. Coverage-gate kills prove that a constraint is gone; they do not show what a violating row would do without it. Output: `tests/mutation_check.out`. Run it on a scratch database: `tests/mutation_check.sh <scratch_db>`. |
@@ -101,7 +104,7 @@ Notes:
   | Rule | Tested in M2 | Final milestone |
   |---|---|---|
   | BR11 audit log | Consistency of the audit rows in the sample data (`tests/seed_checks.sql`): chronology, old/new chains, last value = current value, one row per marking pass, every grade audited; five negative tests | Done: the audit triggers write these rows (`jsonb` old/new values, `session_user`, `now()`); `sql/20_tests.sql` shows that marking passes, grades and key corrections made through the database are audited |
-  | BR12 answer keys | Masking in `v_exam_paper` with probe roles created for the test (`tests/views_check.sql`), with a negative control | `05_security.sql`: the seven roles, `REVOKE` from `PUBLIC`, `SELECT` on `answer_key` only for `lecturer` and `exam_admin`; `sql/21_security_tests.sql` with `SET ROLE` |
+  | BR12 answer keys | Masking in `v_exam_paper` with probe roles created for the test (`tests/views_check.sql`), with a negative control | Done: `05_security.sql` (the seven roles, nothing for `PUBLIC`, `SELECT` on `answer_key` only for `lecturer` and `exam_admin`, auditor without the audit values); `sql/21_security_tests.sql` |
 
 ## Sample data (Part D)
 
@@ -143,6 +146,26 @@ end (`ALTER TABLE … DISABLE TRIGGER USER`; foreign keys stay checked). `tests/
 `tests/seed_checks.sql` then prove that the loaded data satisfies the rules, and every later change
 goes through the triggers (`sql/20_tests.sql`).
 
+## Security (Part I)
+
+`sql/05_security.sql` creates the seven NOLOGIN roles and two demo logins: `registrar_office`
+(member of `registrar_clerk`) and `elif.sahin` (member of `proctor`; instructor 3, named like her
+e-mail address). PUBLIC has no privilege on schema `exam`; each role gets only what its tasks
+need (matrix: `docs/privileges.md`). Balance data (free seats, seat ledger, registration status and
+grades, attempts, marking passes, audit log) changes only through the SECURITY DEFINER procedures
+(`SET search_path = exam, pg_temp`) and the triggers. Answer keys: only `lecturer` and
+`exam_admin`; the auditor reads everything else, the audit log without its values, and the values
+through `v_audit_log`, which masks answer keys. Logins are mapped to people by name (assumption
+A24); a student acts only for itself and sees only its own rows (row-level security), a proctor only
+in its own sessions, a lecturer marks only in its own name. The audit log records `session_user`
+(the login), not `current_user`, which inside SECURITY DEFINER code is the owner; see
+`docs/requirements.md`.
+
+The demo logins have no password in the repository. To log in as one of them, give it a password
+first, e.g. `ALTER ROLE registrar_office PASSWORD '...'` as a superuser, then
+`psql -h localhost -U registrar_office -d cmpe351_dev`. `tests/login_demo.sh <db>` does this with a
+random password for one run and removes it again.
+
 ## Views and queries
 
 - `sql/04_views.sql`: the required views `v_session_occupancy`, `v_upcoming_sessions`,
@@ -172,6 +195,7 @@ docs/
   er_model.md          Part A3–A4
   normalization.md     Part B1–B4
   b2_output.txt        recorded output of the B2 check
+  privileges.md        Final Part I: privilege matrix (role x table/view/routine)
   img/                 PNG exports of all diagrams
   diagrams/            Mermaid sources of the PNGs, mermaid_config.json, make_er_views.py
 sql/
@@ -180,9 +204,11 @@ sql/
   02_functions.sql     Final: the three functions and the procedures (BR1-BR3, BR7, BR8, A13-A17)
   03_triggers.sql      Final: business-rule triggers (BR1-BR11, A4-A22)
   04_views.sql         M2: the five required views, the WITH CHECK OPTION view, v_audit_log
+  05_security.sql      Final: roles, demo logins, least-privilege grants, row-level security
   06_seed.sql          M2: sample data for 2026 (generated)
   10_queries.sql       M2: queries 1–20 with expected row counts
   20_tests.sql         Final: business-rule and procedure tests, G1 atomicity (rolled back)
+  21_security_tests.sql  Final: allowed and denied actions per role and login (rolled back)
   b2_lossless_check.sql  M1 B2: sample data, FD checks, two-way EXCEPT ALL check, assertions
 tests/
   schema_constraints.sql  fixture + a negative test for every declarative constraint (rolled back)
@@ -193,6 +219,8 @@ tests/
   query_semantics.sql     content checks of Q1 and Q5 against independent references
   mutation_check.sh       removes each constraint and confirms the tests catch it
   mutation_check.out      output of the last mutation run
+  login_demo.sh           the two demo users through real logins (after the build)
+  privilege_matrix.sql    prints the privilege matrix of docs/privileges.md from the catalog
 ```
 
 ## Running the B2 lossless-join check
@@ -239,4 +267,4 @@ npx -p @mermaid-js/mermaid-cli mmdc -c docs/diagrams/mermaid_config.json \
 - Roles: `exam_admin`, `lecturer`, `registrar_clerk`, `proctor`, `accountant`, `student_portal`, `auditor`
 
 All 12 required tables are part of the M1 design. The views, functions, procedures and roles are
-mapped to business rules in `docs/requirements.md` and are implemented in later milestones.
+mapped to business rules in `docs/requirements.md` and are implemented in `sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/04_views.sql` and `sql/05_security.sql`.

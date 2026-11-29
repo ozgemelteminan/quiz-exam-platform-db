@@ -31,7 +31,7 @@ The platform covers:
 | **Proctor** (an instructor assigned to a session) | Sees the sessions they are assigned to. Checks students in, which creates an attempt. Submits attempts at the end of the session (`submit_attempt`). Cannot read answer keys. | `proctor` |
 | **Accountant** | Records payments for RETAKE and CERTIFICATE registrations. Monitors open fees (`v_student_fees`, `student_open_fees`). Has no access to answers or keys. | `accountant` |
 | **Administrator** | Manages all reference data (campuses, rooms, departments, instructors, courses), proctor assignments and roles. Corrects data, reads answer keys and audit data. | `exam_admin` |
-| *(no actor in the scenario)* | Read-only access to the masked view `v_audit_log` (not `audit_log` itself, BR12) and reporting views. This role is required by the scenario but has no actor in the actor list (assumption A20). | `auditor` |
+| *(no actor in the scenario)* | Reads every table and view except the answer key (BR12): `audit_log` without its value columns, the values through the masked view `v_audit_log`. Changes nothing. This role is required by the scenario but has no actor in the actor list (assumptions A20, A24). | `auditor` |
 
 ## 3. Assumptions
 
@@ -63,6 +63,7 @@ revisited.
 | A21 | Procedures and triggers that rely on lock-then-check (§4.1) run at READ COMMITTED. Each procedure **and** each lock-then-check trigger function (`trg_proctor_withdraw`, `trg_payment_limit`, `trg_exam_question_draft_only`, `trg_session_capacity`, `trg_room_seat_count`, `trg_registration_one_active_per_exam`, `trg_version_immutable`) checks `current_setting('transaction_isolation')` first and raises an error otherwise, because triggers run in the caller's transaction. The later concurrency experiments should include REPEATABLE READ as a negative test. |
 | A22 | A session must also have at least ⌈capacity / 40⌉ ASSIGNED proctors when its exam is published and before its first check-in. BR5 itself only states the rule for withdrawals. |
 | A23 | The database reports fees that are not fully paid by the due date as overdue (`v_student_fees`, `student_open_fees`). It does not cancel the registration or block check-in automatically (Q7). |
+| A24 | A login is mapped to a person by its name: an instructor's login is the local part of the e-mail address (`elif.sahin@pusula.example` → `elif.sahin`, the names the audit log of the sample data uses), a student's login is `s` + student number (`s2024001`). The procedures, triggers and row-level security read the login with `session_user` (§ Implementation notes). Because these attributes name logins, no role may change `student.student_no` or `instructor.email` (column privileges; only the database owner, as a controlled change). Two instructors whose addresses share a local part (e.g. the same name at two domains) are not told apart: such a login maps to nobody and is refused, never to the wrong person; the local part is not declared unique, as that would add a constraint to the M2 schema. The general brief also lists the auditor as reading "everything, including the audit log"; with BR12 this means everything except the answer key: the auditor reads `audit_log` without its value columns and the values through `v_audit_log`, where answer-key values are masked. |
 
 ## 4. Business rules and where they are enforced
 
@@ -88,8 +89,8 @@ The object names below are planned names. Triggers and procedures are implemente
 | **BR8** | Open-ended answers may have several marking passes (marker, points, time). The total awarded per answer is at most the exam question's points. | **Key**: `marking_pass` is a weak entity, PK `(answer_id, pass_no)`. A composite FK `(appeal_id, answer_id) → appeal(appeal_id, answer_id)` guarantees that an appeal pass belongs to the appealed answer. **Procedure** `exam.mark_answer(answer_id, points)`. Lock (§4.1): session → registration → answer. Then it computes the next `pass_no` and the new total. **Trigger** `trg_marking_pass_limit`: `0 ≤ SUM(points) ≤ exam_question.points` after the insert. After finalization, a pass is accepted only if it is linked to an ACCEPTED appeal of the same answer that has no pass yet. In that case the procedure recalculates `registration.final_score` in the same transaction (audited by BR11). **Privilege/Trigger**: `marking_pass` is append-only: no UPDATE/DELETE (A15). |
 | **BR9** | `exam.total_points` = sum of `exam_question.points`. The sum of payments for a registration is at most its fee. | **Trigger** `trg_exam_total_points`: AFTER INSERT/UPDATE/DELETE on `exam_question`, recomputes the total. The exam row is already locked by the BEFORE trigger `trg_exam_question_draft_only` (BR4), and only DRAFT exams can change. **Trigger** `trg_payment_limit`: BEFORE INSERT on `payment`. It locks the registration row, then checks `SUM(amount) + NEW.amount ≤ fee_amount`. **Check**: `amount > 0`, `fee_amount ≥ 0`. **Privilege**: payments are append-only; refunds are out of scope. |
 | **BR10** | A student, instructor, course, room or question referenced by exams, registrations or answers cannot be deleted. Deleting an exam with no sessions also deletes its exam questions. | **Key**: all foreign keys to these tables use the default `NO ACTION`/`RESTRICT`. `exam_question.exam_id` uses `ON DELETE CASCADE`. `exam_session.exam_id` uses `ON DELETE RESTRICT`, so an exam with sessions cannot be deleted. **Privilege**: no DELETE on `question` for anyone; questions are retired with `status = 'RETIRED'`. |
-| **BR11** | Changes to answer keys, awarded points and grades are written to the audit log with old value, new value, user and time. | **Trigger** `trg_audit_answer_key` (INSERT/UPDATE/DELETE on `answer_key`). **Trigger** `trg_audit_marking_pass` (logs the answer's old and new total). **Trigger** `trg_audit_grade` (UPDATE OF `final_score` on `registration`). All write `audit_log(table_name, record_key, column_name, old_value, new_value, changed_by = session_user, changed_at = now())`. **Privilege**: `audit_log` is INSERT-only through SECURITY DEFINER triggers. Direct SELECT on `audit_log` only for `exam_admin`. `auditor` reads the masking view `v_audit_log` (BR12). |
-| **BR12** | Only lecturer and administrator can read answer keys. Others see the paper without keys. Key columns are filled only for CLOSED exams. | **Privilege**: `SELECT` on `answer_key` granted only to `lecturer` and `exam_admin`. Every other role reads `v_exam_paper`. **View** `v_exam_paper`: key columns are `CASE WHEN exam.status = 'CLOSED' AND (pg_has_role('lecturer','USAGE') OR pg_has_role('exam_admin','USAGE')) THEN … END`, otherwise NULL. `USAGE` instead of `MEMBER` checks that the role's privileges are actually usable without `SET ROLE` (respects NOINHERIT). The implementation looks the two roles up in `pg_roles` first, so the view also works before the roles exist. Interpretation: see open question Q3. **View** `v_audit_log` (additional view): shows every audit row, but `old_value` and `new_value` are NULL where `table_name = 'answer_key'`. Without this, the audit log would be a side channel for the keys. |
+| **BR11** | Changes to answer keys, awarded points and grades are written to the audit log with old value, new value, user and time. | **Trigger** `trg_audit_answer_key` (INSERT/UPDATE/DELETE on `answer_key`). **Trigger** `trg_audit_marking_pass` (logs the answer's old and new total). **Trigger** `trg_audit_grade` (UPDATE OF `final_score` on `registration`). All write `audit_log(table_name, record_key, column_name, old_value, new_value, changed_by = session_user, changed_at = now())`. **Privilege**: `audit_log` is INSERT-only through SECURITY DEFINER triggers. Direct SELECT on `audit_log` only for `exam_admin`; `auditor` reads it without the value columns and the values through the masking view `v_audit_log` (BR12, A24). |
+| **BR12** | Only lecturer and administrator can read answer keys. Others see the paper without keys. Key columns are filled only for CLOSED exams. | **Privilege**: `SELECT` on `answer_key` granted only to `lecturer` and `exam_admin`. Every other role reads `v_exam_paper`. **View** `v_exam_paper`: key columns are `CASE WHEN exam.status = 'CLOSED' AND (pg_has_role('lecturer','USAGE') OR pg_has_role('exam_admin','USAGE')) THEN … END`, otherwise NULL. `USAGE` instead of `MEMBER` checks that the role's privileges are actually usable without `SET ROLE` (respects NOINHERIT). The implementation looks the two roles up in `pg_roles` first, so the view also works before the roles exist. Interpretation: see open question Q3. **View** `v_audit_log` (additional view): shows every audit row, but `old_value` and `new_value` are NULL where `table_name = 'answer_key'`. Without this, the audit log would be a side channel for the keys. The auditor reads `audit_log` itself only without the value columns (column privileges, A24). |
 
 Implementation notes (Final milestone, `sql/02_functions.sql` and `sql/03_triggers.sql`):
 - BR1: the capacity check runs inside `trg_session_insert` and `trg_session_update` (shared
@@ -124,6 +125,44 @@ Implementation notes (Final milestone, `sql/02_functions.sql` and `sql/03_trigge
   CHECK violation from a concurrent registration into a clear message and re-raises it, so the
   procedure still fails as a whole.
 - Every trigger function sets `search_path = exam, pg_temp`, so it does not depend on the caller.
+
+Implementation notes (Final milestone, `sql/05_security.sql`):
+- Seven NOLOGIN roles and two demo logins (`registrar_office` in `registrar_clerk`, `elif.sahin` in
+  `proctor`), all with the project marker that `00_reset.sql` checks. PUBLIC has no privilege on
+  schema `exam` or anything in it. The matrix is in `docs/privileges.md`.
+- No role has INSERT or UPDATE on the balance and history data: `exam_session.free_seats`,
+  `status`, `finalized_at`, `seat_movement`, `registration` (status, grade), `attempt`,
+  `marking_pass`, `audit_log`. They change only through the SECURITY DEFINER procedures and the
+  triggers. Trigger functions are SECURITY DEFINER too, so a role that may insert a session or a
+  payment needs no privilege on the ledger or the audit log that its trigger writes.
+- Identity (A24): who calls is `session_user`, the login. Inside a SECURITY DEFINER routine
+  `current_user` is the routine's owner, and `SET ROLE` changes `current_user` only; a user
+  cannot change `session_user`. A student login acts only for itself in `register_for_session`
+  and `cancel_registration`; a proctor login checks in and submits only in sessions it is
+  ASSIGNED to; `mark_answer` takes the marker from the login (a lecturer cannot pass another
+  instructor's id; only `exam_admin` may name the marker); a lecturer decides appeals only in its
+  own name. Row-level security limits a student login to its own enrolments, registrations,
+  attempts, answers, passes, appeals and payments; staff roles see all rows.
+- BR11 and the brief: the brief asks for "current_user" in the audit log. The audit triggers write
+  `session_user`, because in the SECURITY DEFINER procedures and triggers `current_user` is always
+  the owner and would hide who made the change. This is a deliberate deviation, explained in the
+  report.
+- A key of a question version that an exam uses cannot be deleted (`trg_answer_key_in_use`); it can
+  be corrected, and the correction is audited. The trigger first locks the version `FOR NO KEY UPDATE`,
+  which conflicts with the `FOR SHARE` lock of `trg_exam_question_draft_only`, and checks afterwards,
+  so "add this version to an exam" and "delete its key" cannot both succeed concurrently.
+- A question's type cannot change (`trg_question_type_fixed`, A4).
+- `check_in` and `submit_attempt` check that the login is an ASSIGNED proctor **after** locking the
+  session. A withdrawal (`trg_proctor_withdraw`) locks the session too, so it either committed
+  before and is seen by the check, or waits until the check-in has finished.
+- Views run with their owner's rights, so the UPDATE grant on `v_active_questions` is limited to the
+  columns a lecturer may change in `question` (difficulty, default points).
+- `attempt_score` is SECURITY DEFINER, so roles with EXECUTE (registrar_clerk) get the total
+  without SELECT on answers and marking passes. `student_open_fees` stays SECURITY INVOKER: for a
+  student login, row-level security limits it to the student's own registrations.
+- PUBLIC's EXECUTE on new routines is a global default; a schema-level `ALTER DEFAULT PRIVILEGES`
+  cannot remove it, so `05_security.sql` revokes it globally for the build user in this dedicated
+  database (`ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON ROUTINES FROM PUBLIC`).
 - The sample data is a finished history; `06_seed.sql` loads it with the user triggers switched
   off and switches them on again (see README, "Sample data").
 
@@ -143,7 +182,7 @@ Every procedure or trigger that checks an invariant across rows follows the same
 | Order | Row locked | Taken by |
 |---|---|---|
 | 1 | `exam` | `finalize_session`, `trg_exam_question_draft_only`, publishing, adding a session (rejected for a CLOSED exam) |
-| 1a | `question_version` | option INSERT (`FOR NO KEY UPDATE`), `trg_exam_question_draft_only` (`FOR SHARE`) |
+| 1a | `question_version` | option INSERT and answer-key DELETE (`FOR NO KEY UPDATE`), `trg_exam_question_draft_only` (`FOR SHARE`) |
 | 1b | `room` (`FOR SHARE`) | `trg_session_capacity` |
 | 2 | `exam_session` | `register_for_session`, cancellation, check-in, `submit_attempt`, `mark_answer`, `finalize_session`, `trg_proctor_withdraw` (the withdrawn `proctor_assignment` row is locked by its own UPDATE first; no operation locks a session and then a proctor assignment, so this order cannot form a cycle) |
 | 3 | `student` (+ `enrolment` FOR SHARE) | `register_for_session` |

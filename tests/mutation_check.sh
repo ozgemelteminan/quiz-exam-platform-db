@@ -5,7 +5,7 @@
 #
 # Usage:  tests/mutation_check.sh <scratch_database>
 #
-# Builds schema exam once (sql/00_reset.sql, sql/01_schema.sql and the
+# Builds schema exam once (DROP SCHEMA exam, sql/01_schema.sql and the
 # constraint tests, without sample data), then for every constraint in the
 # catalog (CHECK, UNIQUE, PRIMARY KEY, FOREIGN KEY, partial unique index,
 # NOT NULL column) runs one psql script in a transaction that is rolled back:
@@ -46,8 +46,11 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1 -d "$DB")
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# schema only: the constraint tests need an empty schema exam (build.sh also loads the sample data)
-"${PSQL[@]}" --single-transaction -v in_build=1 -f sql/00_reset.sql -f sql/01_schema.sql -f tests/schema_constraints.sql \
+# schema only: the constraint tests need an empty schema exam (build.sh also loads the sample data).
+# Only the schema is dropped, not the project roles (sql/00_reset.sql would drop them too): the
+# constraint tests need no roles, and the roles may still hold privileges in the main database
+# of the same cluster, which would make DROP ROLE fail.
+"${PSQL[@]}" --single-transaction -v in_build=1 -c 'DROP SCHEMA IF EXISTS exam CASCADE' -f sql/01_schema.sql -f tests/schema_constraints.sql \
   > "$WORK/build.log" 2>&1 || { echo "ERROR: the schema build or its constraint tests failed (see below)" >&2; tail -20 "$WORK/build.log" >&2; exit 1; }
 
 # one line per mutant: kind|target|removal SQL|verification SQL (true = removed)
