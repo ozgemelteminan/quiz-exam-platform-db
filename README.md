@@ -19,8 +19,8 @@ appeals, finalization and auditing.
 | Milestone | Scope | Status |
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
-| M2 (tag `m2`, due 13 Dec 2026) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Done, not tagged yet: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
-| Later milestones | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments | Not started |
+| M2 (tag `m2`) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Tagged: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
+| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Part 1 (business logic) is done: the three functions and the four procedures in `sql/02_functions.sql` (plus `cancel_registration` and `check_in`), the triggers for all business rules in `sql/03_triggers.sql`, and their tests in `sql/20_tests.sql`, including the G1 atomicity demonstrations. Next: roles and security, indexes and EXPLAIN, concurrency experiments, report |
 
 ## Where to find each part (M1)
 
@@ -67,11 +67,13 @@ createdb cmpe351_dev            # once
   outside the transaction: if it fails, the new schema is already committed, and the script
   says so and exits with 1.
 - Build steps, in order: `sql/00_reset.sql`, `sql/01_schema.sql`, `tests/schema_constraints.sql`
-  (on the empty schema; rolled back), `sql/04_views.sql`, `sql/06_seed.sql`,
-  `tests/invariants.sql`, `tests/seed_checks.sql` and `tests/views_check.sql` (both rolled back).
+  (on the empty schema; rolled back), `sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/04_views.sql`,
+  `sql/06_seed.sql`, `tests/invariants.sql`, `tests/seed_checks.sql` and
+  `tests/views_check.sql` (both rolled back), `sql/20_tests.sql` (rolled back).
   The whole build takes about 2 seconds.
 - The constraint tests run on the empty schema, right after it is created and before any data
-  (they insert a fixture with fixed ids and roll it back).
+  and before the triggers (they insert a fixture with fixed ids and final states directly, which
+  the triggers would refuse, and roll it back).
 - The queries are not part of the build. After building, run them with
   `psql -X -v ON_ERROR_STOP=1 -d cmpe351_dev -f sql/10_queries.sql` and check them with
   `tests/query_counts.sh cmpe351_dev`.
@@ -83,6 +85,7 @@ createdb cmpe351_dev            # once
 | `tests/schema_constraints.sql` | A business-rule-consistent fixture with rows in all 25 tables; then constraint tests and structural coverage checks for the 249 declarative constraints: hand-written negative tests for the CHECK, UNIQUE and partial-unique constraints and the business foreign keys, tests generated from the catalog for every PRIMARY KEY, FOREIGN KEY and NOT NULL column, and a coverage gate against a fixed inventory. The constraints are 47 CHECK (one of them the domain `email_address`, used by `instructor.email` and `student_email.email`), 18 UNIQUE, 25 PRIMARY KEY, 35 FOREIGN KEY, 4 partial unique indexes and 120 NOT NULL columns (249 in total). A test passes only if the expected constraint, by name, rejects the row. The two UNIQUE constraints that are supersets of a primary key (targets of composite FKs) cannot be violated on their own; they are required to exist. A fixed inventory of the 249 constraints makes the run fail if any of them is missing from the schema or if the schema has a constraint the inventory does not list. 267 checks in total. |
 | `tests/invariants.sql` | 28 cross-table business-rule checks that the declarative schema cannot enforce yet: ledger sums, totals, payments, status and timestamp consistency, appeal window, question-type consistency of keys and responses, and automatic marking (the first pass of a choice, numeric or blank open-ended answer exists once the attempt is submitted, has no marker, and awards full points or 0 as the key says; blank = 0, A13). Read-only; run on the test fixture and on the sample data. Not in this file: the audit log (BR11, checked on the sample data by `tests/seed_checks.sql`), the key masking (BR12, `tests/views_check.sql`) and the order of status changes (BR3), which needs the triggers of the Final milestone. |
 | `tests/seed_checks.sql` | The sample data: the S2 minimum volumes, one answer per exam question of every attempt, all activity inside 2026 (only SCHEDULED January 2027 sessions start later), the order of events (nothing happens before what it depends on: versions before exams, sessions opened before registration, check-in before answers, marking before finalization, appeals after finalization, payments after registration, and so on) the audit log (an answer-key correction comes after the version it corrects; each change starts from the value the previous change left; the last audited value is the current grade, awarded total or key; every grade and every marked answer has an audit trail, one audit row per marking pass) and simple realism rules (no placeholder names, no fee of 0). Five negative tests break the audit log (a key correction dated before its version, a grade change that breaks the old/new chain, a marked answer without audit rows, a missing intermediate row, a graded registration without its grade audit) and show that each is reported. Rolled back. |
+| `sql/20_tests.sql` | Business-rule tests (Part H), on the sample data: for each rule, statements that try to break it and are refused (the database's message is printed with PASS) and valid operations that are accepted. Part 1 covers sessions, questions and exams (BR1, BR4, BR6, BR9, BR10, A4, A5, A8, A9, A12, A18, A22) through the triggers; part 2 follows registrations from registering to an appeal (BR2, BR3, BR5, BR7, BR8, BR11, A10, A11, A13, A15–A17); part 3 does the same through the procedures and checks the three functions against independent queries. G1: for `submit_attempt` and `finalize_session` a trigger created only for the test makes the last step fail, and the test shows that nothing the procedure had already written remains. The test sessions are dated relative to the current time, so the tests do not expire. Also: the triggers work whatever `search_path` the caller has. Rolled back. A21 (READ COMMITTED only) needs its own transaction and is shown with the concurrency experiments. |
 | `tests/views_check.sql` | Each view against the base tables (one row per session / exam question, free seats = ledger = capacity − registered, no understaffed session, upcoming = SCHEDULED sessions of PUBLISHED exams, audit values of answer keys hidden); a negative test that a future session of a DRAFT exam is not listed as upcoming; the BR12 key masking with two probe roles created for the test (a member of `lecturer` sees the keys of CLOSED exams only, any other role sees no keys; a negative control with the role check removed is caught); and the `WITH CHECK OPTION` demonstration: a valid update through `v_active_questions` is accepted, an update that would retire the question through the view is rejected with SQLSTATE 44000. Rolled back. |
 | `tests/query_counts.sh` | Runs each query block of `sql/10_queries.sql` as written and compares its row count with the "Expected rows" comment above it (22 blocks: Q1–Q20 with 3a/3b and 15a/15b). A matching row count does not prove that a query is right, so it then runs `tests/query_semantics.sql`: Q1 and Q5, taken from the file, are compared with references written in a different way (Q1: expected score as of the exam's reference time, and a DRAFT exam without questions is listed; Q5: top 3 by the exact average), each with a negative control showing that the earlier formula would give a different result on this data. Run after the build: `tests/query_counts.sh <db>`. |
 | `tests/mutation_check.sh` | Removes each of the 249 constraints in turn (in a rolled-back transaction), verifies in the catalog that it is really gone, runs the tests and classifies the result as KILLED, SURVIVED, NOT APPLICABLE or ERROR. It fails if the catalog query fails, returns nothing, or does not match the inventory. Last run: 215 killed, 0 survived, 0 errors; 34 not applicable (NOT NULL on primary-key columns cannot be removed in PostgreSQL; the PK tests cover them). Of the 215, 83 were caught by a behavioural test (a negative test or an invariant failed) and 132 by the coverage gate: the PK, FK and NOT NULL tests are generated from the catalog, so a removed constraint is not tested at all, and the fixed inventory reports it as missing. Coverage-gate kills prove that a constraint is gone; they do not show what a violating row would do without it. Output: `tests/mutation_check.out`. Run it on a scratch database: `tests/mutation_check.sh <scratch_db>`. |
@@ -97,7 +100,7 @@ Notes:
 
   | Rule | Tested in M2 | Final milestone |
   |---|---|---|
-  | BR11 audit log | Consistency of the audit rows in the sample data (`tests/seed_checks.sql`): chronology, old/new chains, last value = current value, one row per marking pass, every grade audited; five negative tests | The audit triggers that write these rows (jsonb old/new values, `current_user`, `now()`), and tests that changes made through the database are audited |
+  | BR11 audit log | Consistency of the audit rows in the sample data (`tests/seed_checks.sql`): chronology, old/new chains, last value = current value, one row per marking pass, every grade audited; five negative tests | Done: the audit triggers write these rows (`jsonb` old/new values, `session_user`, `now()`); `sql/20_tests.sql` shows that marking passes, grades and key corrections made through the database are audited |
   | BR12 answer keys | Masking in `v_exam_paper` with probe roles created for the test (`tests/views_check.sql`), with a negative control | `05_security.sql`: the seven roles, `REVOKE` from `PUBLIC`, `SELECT` on `answer_key` only for `lecturer` and `exam_admin`; `sql/21_security_tests.sql` with `SET ROLE` |
 
 ## Sample data (Part D)
@@ -133,9 +136,12 @@ year of Pusula Academy:
 | Payments / appeals | 100 / 50 | 182 / 68 |
 | Seat ledger | consistent | 1,851 rows |
 
-The derived values (`exam_session.free_seats`, `exam.total_points`, the audit log) are written
-directly for now. When the triggers of the Final milestone maintain them, the generator will be
-adapted so that the triggers produce the same values.
+The data is a finished history with its own timestamps. The business-rule triggers of
+`sql/03_triggers.sql` would rewrite parts of it with the current time (for example a new session's
+OPEN ledger row), so `06_seed.sql` switches the user triggers off while it loads and on again at the
+end (`ALTER TABLE … DISABLE TRIGGER USER`; foreign keys stay checked). `tests/invariants.sql` and
+`tests/seed_checks.sql` then prove that the loaded data satisfies the rules, and every later change
+goes through the triggers (`sql/20_tests.sql`).
 
 ## Views and queries
 
@@ -171,9 +177,12 @@ docs/
 sql/
   00_reset.sql         drops only schema exam and the project roles (first build step)
   01_schema.sql        M2: domain and all 25 tables with keys, foreign keys, CHECKs, partial unique indexes
+  02_functions.sql     Final: the three functions and the procedures (BR1-BR3, BR7, BR8, A13-A17)
+  03_triggers.sql      Final: business-rule triggers (BR1-BR11, A4-A22)
   04_views.sql         M2: the five required views, the WITH CHECK OPTION view, v_audit_log
   06_seed.sql          M2: sample data for 2026 (generated)
   10_queries.sql       M2: queries 1–20 with expected row counts
+  20_tests.sql         Final: business-rule and procedure tests, G1 atomicity (rolled back)
   b2_lossless_check.sql  M1 B2: sample data, FD checks, two-way EXCEPT ALL check, assertions
 tests/
   schema_constraints.sql  fixture + a negative test for every declarative constraint (rolled back)
@@ -224,6 +233,9 @@ npx -p @mermaid-js/mermaid-cli mmdc -c docs/diagrams/mermaid_config.json \
   `exam.student_open_fees(student_id)`
 - Procedures: `exam.register_for_session(student_id, session_id)`, `exam.submit_attempt(attempt_id)`,
   `exam.mark_answer(answer_id, points)`, `exam.finalize_session(session_id)`
+  (`mark_answer` has an optional third parameter, the marking instructor; without it the
+  procedure uses the setting `exam.instructor_id`. Two more procedures, `cancel_registration` and
+  `check_in`, make the other status changes of a registration.)
 - Roles: `exam_admin`, `lecturer`, `registrar_clerk`, `proctor`, `accountant`, `student_portal`, `auditor`
 
 All 12 required tables are part of the M1 design. The views, functions, procedures and roles are

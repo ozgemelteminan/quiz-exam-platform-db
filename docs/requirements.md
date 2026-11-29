@@ -91,6 +91,42 @@ The object names below are planned names. Triggers and procedures are implemente
 | **BR11** | Changes to answer keys, awarded points and grades are written to the audit log with old value, new value, user and time. | **Trigger** `trg_audit_answer_key` (INSERT/UPDATE/DELETE on `answer_key`). **Trigger** `trg_audit_marking_pass` (logs the answer's old and new total). **Trigger** `trg_audit_grade` (UPDATE OF `final_score` on `registration`). All write `audit_log(table_name, record_key, column_name, old_value, new_value, changed_by = session_user, changed_at = now())`. **Privilege**: `audit_log` is INSERT-only through SECURITY DEFINER triggers. Direct SELECT on `audit_log` only for `exam_admin`. `auditor` reads the masking view `v_audit_log` (BR12). |
 | **BR12** | Only lecturer and administrator can read answer keys. Others see the paper without keys. Key columns are filled only for CLOSED exams. | **Privilege**: `SELECT` on `answer_key` granted only to `lecturer` and `exam_admin`. Every other role reads `v_exam_paper`. **View** `v_exam_paper`: key columns are `CASE WHEN exam.status = 'CLOSED' AND (pg_has_role('lecturer','USAGE') OR pg_has_role('exam_admin','USAGE')) THEN … END`, otherwise NULL. `USAGE` instead of `MEMBER` checks that the role's privileges are actually usable without `SET ROLE` (respects NOINHERIT). The implementation looks the two roles up in `pg_roles` first, so the view also works before the roles exist. Interpretation: see open question Q3. **View** `v_audit_log` (additional view): shows every audit row, but `old_value` and `new_value` are NULL where `table_name = 'answer_key'`. Without this, the audit log would be a side channel for the keys. |
 
+Implementation notes (Final milestone, `sql/02_functions.sql` and `sql/03_triggers.sql`):
+- BR1: the capacity check runs inside `trg_session_insert` and `trg_session_update` (shared
+  function `check_session_capacity`) instead of a separate `trg_session_capacity`, so that one
+  BEFORE trigger takes its locks in the order exam → room. `trg_session_update` also enforces A12
+  and the session status direction, and refuses a direct change of `free_seats` (BR6).
+- BR6: the OPEN row is written only by `trg_session_open_ledger`, and the partial unique index
+  allows one per session, so no separate check of its delta is needed.
+- BR2: the same-exam check is in `trg_registration_one_active_per_exam`; `trg_registration_insert`
+  takes the locks (session, student, enrolment) and checks the other conditions. A full session is
+  refused by the REGISTER ledger row (`trg_seat_movement_apply`, BR1). A10: the trigger copies
+  `exam.fee` (0 when NULL) into `fee_amount`, whatever the caller passes.
+- BR3: check-in creates the attempt in an AFTER trigger on the same UPDATE, so both happen in one
+  transaction. CHECKED_IN → SUBMITTED needs the attempt's `submitted_at` and one answer per exam
+  question (A13); SUBMITTED → GRADED needs a FINALIZED session, no unmarked answer, and
+  `final_score` = the sum of the passes (A17). A22 is checked at every check-in.
+- BR8 / A13 / A18: a pass without a marker is accepted only as the first pass of a choice, numeric
+  or blank answer, with the points the key gives (`automatic_points`). The grade recalculation after
+  an appeal pass stays in `mark_answer`; the trigger only refuses a grade that differs from the sum.
+- A16: an appeal is filed PENDING, only for a GRADED registration, within 7 days after
+  `finalized_at`; the decision cannot be changed once made.
+- BR11: `old_value` and `new_value` are `jsonb` (numbers as JSON numbers, texts as JSON strings).
+  `changed_by = session_user`: inside the SECURITY DEFINER procedures `current_user` is the owner,
+  so it would not show who logged in.
+- Procedures (`sql/02_functions.sql`): besides the four required ones, `cancel_registration` and
+  `check_in` make the other status changes of a registration, as §4.1 allows them only through
+  procedures. `mark_answer(answer_id, points)` takes the marker from the setting
+  `exam.instructor_id` (an optional third parameter overrides it), because a marking pass with no
+  marker would mean automatic marking (A15). A lecturer's normal pass is for non-blank open-ended
+  answers; the others are marked automatically by `submit_attempt`. `register_for_session`
+  inserts in a nested `BEGIN … EXCEPTION` block (an implicit savepoint) that turns a unique or
+  CHECK violation from a concurrent registration into a clear message and re-raises it, so the
+  procedure still fails as a whole.
+- Every trigger function sets `search_path = exam, pg_temp`, so it does not depend on the caller.
+- The sample data is a finished history; `06_seed.sql` loads it with the user triggers switched
+  off and switches them on again (see README, "Sample data").
+
 ### 4.1 Common lock protocol (BR2, BR3, BR5, BR7, BR8, BR9)
 
 Every procedure or trigger that checks an invariant across rows follows the same protocol.
