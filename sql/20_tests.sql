@@ -202,6 +202,24 @@ SELECT pg_temp.refused('A18 a numeric key for a multiple-choice question',
     WHERE question_id = (SELECT question_id FROM question WHERE question_code = 'FIN-TV-TEST')$$,
   'needs a correct option label');
 
+SELECT pg_temp.refused('A4 changing the type of a question',
+  $$UPDATE question SET question_type = 'NUMERIC' WHERE question_code = 'FIN-TV-TEST'$$,
+  'the type of a question is fixed when it is created (A4)');
+
+SELECT pg_temp.refused('A5/A18 deleting the key of a version that an exam uses',
+  $$DELETE FROM answer_key k USING exam_question eq
+    WHERE k.question_id = eq.question_id AND k.version_no = eq.version_no
+      AND eq.exam_id = (SELECT exam_id FROM exam WHERE exam_code = 'ACC101-MID-2026')$$,
+  'is used by exam ACC101-MID-2026: it can be corrected, not deleted');
+
+SELECT pg_temp.accepted('A5 the key of a version that no exam uses can be deleted (and is audited, BR11)',
+  $$DELETE FROM answer_key WHERE question_id = (SELECT question_id FROM question WHERE question_code = 'FIN-TV-TEST')$$,
+  $$SELECT EXISTS (SELECT 1 FROM audit_log WHERE table_name = 'answer_key' AND record_key = 'question FIN-TV-TEST version 1'
+                   AND column_name = 'correct_label' AND old_value = '"A"' AND new_value IS NULL)$$);
+SELECT pg_temp.accepted('A5 (cont.) the key is written again for the next tests',
+  $$INSERT INTO answer_key (question_id, version_no, correct_label)
+    SELECT question_id, 1, 'A' FROM question WHERE question_code = 'FIN-TV-TEST'$$);
+
 -- =====================================================================
 -- A9 / A8 / BR4 / BR9: exam questions, default points, total points
 -- =====================================================================
@@ -921,7 +939,7 @@ SELECT pg_temp.accepted('submit_attempt: A13 an attempt with no answers: nine em
 SELECT pg_temp.refused('finalize_session: BR7 an open-ended answer is not marked yet',
   $$CALL finalize_session(pg_temp.v('R'))$$, 'cannot be finalized: 1 answer(s) are not marked yet');
 
-SELECT pg_temp.refused('mark_answer: no marker given',
+SELECT pg_temp.refused('mark_answer: no marker (the build user is not an instructor and names none)',
   $$CALL mark_answer(pg_temp.ans('p1', 9), 4)$$, 'mark_answer: no marker for answer');
 
 SELECT pg_temp.refused('mark_answer: A15 a multiple-choice answer is marked automatically',
@@ -931,13 +949,11 @@ SELECT pg_temp.refused('mark_answer: BR8 over the points, with the message of th
   $$CALL mark_answer(pg_temp.ans('p1', 9), 4.5, 3); CALL mark_answer(pg_temp.ans('p1', 9), 2.5, 3)$$,
   'over its points: marked 4.5, adding 2.5, max 6 (BR8)');
 
-SELECT pg_temp.accepted('mark_answer: a pass of 4.5, then a correction of -0.5 with the marker from the setting exam.instructor_id',
+SELECT pg_temp.accepted('mark_answer: a pass of 4.5, then a correction of -0.5 (the build user is an administrator: it names the marker)',
   $$CALL mark_answer(pg_temp.ans('p1', 9), 4.5, 3);
-    SELECT set_config('exam.instructor_id', '3', true);
-    CALL mark_answer(pg_temp.ans('p1', 9), -0.5)$$,
+    CALL mark_answer(pg_temp.ans('p1', 9), -0.5, 3)$$,
   $$SELECT awarded_points(pg_temp.ans('p1', 9)) = 4 AND attempt_score(pg_temp.att('p1')) = 9
        AND (SELECT count(*) FROM marking_pass WHERE answer_id = pg_temp.ans('p1', 9) AND marker_id = 3) = 2$$);
-SELECT set_config('exam.instructor_id', '', true);
 
 SELECT pg_temp.refused('mark_answer: BR8 below 0 points',
   $$CALL mark_answer(pg_temp.ans('p1', 9), -5, 3)$$, 'below 0 points: marked 4, adding -5 (BR8)');

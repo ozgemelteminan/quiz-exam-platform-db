@@ -44,6 +44,67 @@ LANGUAGE sql STABLE SET search_path = exam, pg_temp AS $$
   WHERE s.session_id = p_session_id
 $$;
 
+-- ---------------------------------------------------------------------
+-- caller identity (Part I). Who is calling is the LOGIN, session_user:
+-- inside a SECURITY DEFINER routine current_user is the routine's owner, and
+-- SET ROLE changes current_user but not session_user. A user cannot change
+-- session_user (SET SESSION AUTHORIZATION needs a superuser).
+-- Logins are mapped to people by name (assumption A24, requirements.md):
+--   instructor: the local part of the e-mail address (elif.sahin@... -> "elif.sahin"),
+--               the same names the audit log of the sample data uses;
+--   student:    "s" followed by the student number (2024001 -> "s2024001").
+-- These helpers are SECURITY DEFINER because they read student/instructor rows
+-- that the calling roles may not read themselves. EXECUTE is granted only
+-- where a policy needs it (05_security.sql).
+-- ---------------------------------------------------------------------
+-- is the login a member of the role (directly or indirectly)? A superuser
+-- counts as a member of every role, also before 05_security.sql creates them
+CREATE FUNCTION caller_has_role(p_role text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = session_user AND rolsuper)
+      OR EXISTS (SELECT 1 FROM pg_roles r
+                 WHERE r.rolname = p_role AND pg_has_role(session_user, r.oid, 'MEMBER'))
+$$;
+
+CREATE FUNCTION caller_student_id() RETURNS int
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
+  SELECT student_id FROM student WHERE 's' || student_no = session_user
+$$;
+
+CREATE FUNCTION caller_instructor_id() RETURNS int
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
+  SELECT min(instructor_id) FROM instructor
+  WHERE split_part(email::text, '@', 1) = session_user
+  HAVING count(*) = 1
+$$;
+
+-- a student login acting through the portal: it may act only for itself.
+-- Staff (registrar_clerk, exam_admin) and superusers act for any student.
+CREATE FUNCTION caller_must_be_student(p_student_id int, p_action text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
+BEGIN
+  IF caller_has_role('student_portal') AND NOT caller_has_role('registrar_clerk')
+     AND NOT caller_has_role('exam_admin')
+     AND caller_student_id() IS DISTINCT FROM p_student_id THEN
+    RAISE EXCEPTION 'login % may % only for its own student record, not for student %', session_user, p_action, p_student_id
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+-- a proctor login may act only in sessions it is ASSIGNED to (exam_admin and
+-- superusers in any session)
+CREATE FUNCTION caller_must_proctor(p_session_id int, p_action text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
+BEGIN
+  IF NOT caller_has_role('exam_admin') AND NOT EXISTS (
+       SELECT 1 FROM proctor_assignment
+       WHERE session_id = p_session_id AND status = 'ASSIGNED' AND instructor_id = caller_instructor_id()) THEN
+    RAISE EXCEPTION 'login % is not an ASSIGNED proctor of session %: it cannot %',
+                    session_user, session_label(p_session_id), p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
 -- =====================================================================
 -- Functions
 -- =====================================================================
@@ -88,9 +149,11 @@ LANGUAGE sql STABLE SET search_path = exam, pg_temp AS $$
 $$;
 
 -- attempt_score: the sum of all marking passes of the attempt's answers
--- (A15, A17); NULL if the attempt does not exist, 0 if nothing is marked yet
+-- (A15, A17); NULL if the attempt does not exist, 0 if nothing is marked yet.
+-- SECURITY DEFINER: a role with EXECUTE (e.g. registrar_clerk) gets the total
+-- without SELECT on the answers and marking passes themselves.
 CREATE FUNCTION attempt_score(p_attempt_id int) RETURNS numeric
-LANGUAGE sql STABLE SET search_path = exam, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = exam, pg_temp AS $$
   SELECT (SELECT coalesce(sum(p.points), 0)
           FROM answer x JOIN marking_pass p USING (answer_id)
           WHERE x.attempt_id = a.attempt_id)
@@ -147,6 +210,7 @@ DECLARE
   v_registration_id int;
 BEGIN
   PERFORM require_read_committed('register_for_session');
+  PERFORM caller_must_be_student(p_student_id, 'register');
   -- 1. locks
   PERFORM 1 FROM exam_session WHERE session_id = p_session_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN
@@ -223,6 +287,8 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'cancel_registration: registration % does not exist', p_registration_id;
   END IF;
+  PERFORM caller_must_be_student((SELECT student_id FROM registration WHERE registration_id = p_registration_id),
+                                 'cancel a registration');
   PERFORM 1 FROM exam_session WHERE session_id = v_session_id FOR NO KEY UPDATE;
   PERFORM 1 FROM registration WHERE registration_id = p_registration_id FOR NO KEY UPDATE;
 
@@ -259,6 +325,9 @@ BEGIN
   END IF;
   PERFORM 1 FROM exam_session WHERE session_id = v_session_id FOR NO KEY UPDATE;
   PERFORM 1 FROM registration WHERE registration_id = p_registration_id FOR NO KEY UPDATE;
+  -- after the session lock: a withdrawal (trg_proctor_withdraw locks the session
+  -- too) either finished before, and is seen here, or waits for this transaction
+  PERFORM caller_must_proctor(v_session_id, 'check students in');
 
   SELECT g2.status, s.status AS session_status, s.capacity, e.exam_code, e.status AS exam_status INTO g
   FROM registration g2 JOIN exam_session s USING (session_id) JOIN exam e USING (exam_id)
@@ -308,6 +377,7 @@ BEGIN
   PERFORM 1 FROM exam_session WHERE session_id = c.session_id FOR NO KEY UPDATE;
   PERFORM 1 FROM registration WHERE registration_id = c.registration_id FOR NO KEY UPDATE;
   PERFORM 1 FROM answer WHERE attempt_id = p_attempt_id ORDER BY position FOR NO KEY UPDATE;
+  PERFORM caller_must_proctor(c.session_id, 'submit attempts');   -- after the session lock (see check_in)
 
   SELECT g.status, a.submitted_at, s.exam_id INTO c
   FROM attempt a JOIN registration g USING (registration_id) JOIN exam_session s USING (session_id)
@@ -353,23 +423,37 @@ END $$;
 --   * GRADED registration: one pass for an ACCEPTED appeal of this answer that
 --     has no pass yet; the grade is then recalculated (A17), and both the pass
 --     and the grade change are audited (BR11).
--- The marker is p_marker_id, or else the setting exam.instructor_id that an
--- application sets for its session (SET exam.instructor_id = '7'); the brief's
--- two-argument call mark_answer(answer_id, points) uses the setting.
+-- The marker is the instructor of the login (caller_instructor_id, A24), so
+-- the brief's two-argument call mark_answer(answer_id, points) is enough. A
+-- lecturer cannot mark as another instructor: p_marker_id, if given, must be
+-- the lecturer itself. Only exam_admin (and a superuser) may record a pass for
+-- another, named instructor, e.g. to enter marks from paper.
 -- Lock: session, registration, answer.
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE mark_answer(p_answer_id int, p_points numeric, p_marker_id int DEFAULT NULL)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = exam, pg_temp AS $$
 DECLARE
   c record;
-  v_marker int := coalesce(p_marker_id, nullif(current_setting('exam.instructor_id', true), '')::int);
+  v_caller int := caller_instructor_id();
+  v_marker int;
   v_total numeric;
   v_next int;
   v_appeal_id int;
 BEGIN
   PERFORM require_read_committed('mark_answer');
+  IF caller_has_role('exam_admin') THEN
+    v_marker := coalesce(p_marker_id, v_caller);
+  ELSIF v_caller IS NULL THEN
+    RAISE EXCEPTION 'login % is not an instructor: it cannot mark answer %', session_user, p_answer_id
+      USING ERRCODE = 'insufficient_privilege';
+  ELSIF p_marker_id IS DISTINCT FROM v_caller AND p_marker_id IS NOT NULL THEN
+    RAISE EXCEPTION 'login % (instructor %) cannot mark answer % as instructor %', session_user, v_caller, p_answer_id, p_marker_id
+      USING ERRCODE = 'insufficient_privilege';
+  ELSE
+    v_marker := v_caller;
+  END IF;
   IF v_marker IS NULL THEN
-    RAISE EXCEPTION 'mark_answer: no marker for answer % (pass p_marker_id or SET exam.instructor_id)', p_answer_id;
+    RAISE EXCEPTION 'mark_answer: no marker for answer % (the login is not an instructor; an administrator passes p_marker_id)', p_answer_id;
   END IF;
   IF p_points IS NULL THEN
     RAISE EXCEPTION 'mark_answer: answer % needs the points of the pass', p_answer_id;

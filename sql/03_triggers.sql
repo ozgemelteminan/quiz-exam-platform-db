@@ -125,6 +125,21 @@ CREATE TRIGGER trg_exam_update BEFORE UPDATE ON exam
 -- question bank: versions and options are immutable (A5, BR4),
 -- settings and keys match the question type (A4, A18)
 -- =====================================================================
+-- A4: a question's type is fixed when it is created (its versions, options
+-- and key depend on it)
+CREATE FUNCTION trg_question_type_fixed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = exam, pg_temp AS $$
+BEGIN
+  IF NEW.question_type IS DISTINCT FROM OLD.question_type THEN
+    RAISE EXCEPTION 'question % is %: the type of a question is fixed when it is created (A4)',
+                    OLD.question_code, OLD.question_type;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_question_type_fixed BEFORE UPDATE OF question_type ON question
+  FOR EACH ROW EXECUTE FUNCTION trg_question_type_fixed();
+
 CREATE FUNCTION trg_version_immutable() RETURNS trigger
 LANGUAGE plpgsql SET search_path = exam, pg_temp AS $$
 BEGIN
@@ -224,6 +239,35 @@ END $$;
 
 CREATE TRIGGER trg_answer_key_form BEFORE INSERT OR UPDATE ON answer_key
   FOR EACH ROW EXECUTE FUNCTION trg_answer_key_form();
+
+-- the key of a version that an exam uses cannot be deleted: automatic marking
+-- needs it (A18). It can still be corrected (UPDATE, audited by BR11).
+-- Lock first (order 1a: the version, FOR NO KEY UPDATE, which conflicts with the
+-- FOR SHARE lock of trg_exam_question_draft_only), then check: a concurrent
+-- "add this version to an exam" and "delete its key" are serialized, and the
+-- second one sees the first one's result (READ COMMITTED, A21).
+CREATE FUNCTION trg_answer_key_in_use() RETURNS trigger
+LANGUAGE plpgsql SET search_path = exam, pg_temp AS $$
+DECLARE
+  v_exam text;
+BEGIN
+  PERFORM require_read_committed('deleting an answer key');
+  PERFORM 1 FROM question_version
+  WHERE question_id = OLD.question_id AND version_no = OLD.version_no
+  FOR NO KEY UPDATE;
+  SELECT e.exam_code INTO v_exam
+  FROM exam_question eq JOIN exam e USING (exam_id)
+  WHERE eq.question_id = OLD.question_id AND eq.version_no = OLD.version_no
+  ORDER BY e.exam_code LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'the key of question % version % is used by exam %: it can be corrected, not deleted (A5, A18)',
+                    (SELECT question_code FROM question WHERE question_id = OLD.question_id), OLD.version_no, v_exam;
+  END IF;
+  RETURN OLD;
+END $$;
+
+CREATE TRIGGER trg_answer_key_in_use BEFORE DELETE ON answer_key
+  FOR EACH ROW EXECUTE FUNCTION trg_answer_key_in_use();
 
 -- =====================================================================
 -- exam_question: only in DRAFT exams (A9, BR4), default points (BR4),
@@ -924,6 +968,12 @@ BEGIN
   END IF;
   IF OLD.status <> 'PENDING' AND (NEW.status, NEW.decided_by, NEW.decided_at) IS DISTINCT FROM (OLD.status, OLD.decided_by, OLD.decided_at) THEN
     RAISE EXCEPTION 'appeal % is already %: the decision is final (A16)', OLD.appeal_id, OLD.status;
+  END IF;
+  -- a lecturer decides in its own name (A24); exam_admin may record another instructor's decision
+  IF NEW.decided_by IS DISTINCT FROM OLD.decided_by AND NOT caller_has_role('exam_admin')
+     AND NEW.decided_by IS DISTINCT FROM caller_instructor_id() THEN
+    RAISE EXCEPTION 'login % cannot decide appeal % as instructor %', session_user, OLD.appeal_id, NEW.decided_by
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN NEW;
 END $$;
