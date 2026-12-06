@@ -20,7 +20,7 @@ appeals, finalization and auditing.
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
 | M2 (tag `m2`) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Tagged: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
-| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations) and security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`). Next: performance data, indexes and EXPLAIN, concurrency experiments, report |
+| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations), security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`), performance (`sql/07_indexes.sql`, `perf/`, `docs/performance.md`). Next: the four G2 concurrency experiments, plus two-session demonstrations of the proctor-withdrawal and answer-key-delete races closed in Part I; then the report and the video |
 
 ## Where to find each part (M1)
 
@@ -68,7 +68,7 @@ createdb cmpe351_dev            # once
   says so and exits with 1.
 - Build steps, in order: `sql/00_reset.sql`, `sql/01_schema.sql`, `tests/schema_constraints.sql`
   (on the empty schema; rolled back), `sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/04_views.sql`,
-  `sql/05_security.sql`, `sql/06_seed.sql`, `tests/invariants.sql`, `tests/seed_checks.sql` and
+  `sql/05_security.sql`, `sql/06_seed.sql`, `sql/07_indexes.sql`, `tests/invariants.sql`, `tests/seed_checks.sql` and
   `tests/views_check.sql` (both rolled back), `sql/20_tests.sql` and `sql/21_security_tests.sql`
   (rolled back). The whole build takes about 3 seconds.
 - The constraint tests run on the empty schema, right after it is created and before any data
@@ -166,6 +166,25 @@ first, e.g. `ALTER ROLE registrar_office PASSWORD '...'` as a superuser, then
 `psql -h localhost -U registrar_office -d cmpe351_dev`. `tests/login_demo.sh <db>` does this with a
 random password for one run and removes it again.
 
+## Performance (Part F)
+
+The performance data is not part of the build (the build stays at about 3 seconds). On a built
+database:
+
+```bash
+perf/run_perf.sh cmpe351_dev    # about 8 minutes; writes perf/explain_output.txt
+```
+
+It loads `perf/generate_perf_data.sql` (+315,436 answers, 330k in total; refuses to load twice),
+runs `tests/invariants.sql` on the enlarged data, records `EXPLAIN (ANALYZE, BUFFERS)` before and
+after each index of `sql/07_indexes.sql`, and times all 22 query blocks without and with the indexes
+(median of three runs). Results and explanations: `docs/performance.md`. The largest gain: Q19 from
+about 58 s to 0.2 s with the foreign-key index on `registration (session_id, registration_id)`.
+After `run_perf.sh` the database holds the performance data. `tests/invariants.sql`,
+`tests/seed_checks.sql`, `sql/20_tests.sql` and `sql/21_security_tests.sql` pass on it as well; only
+the documented row counts of `sql/10_queries.sql` (`tests/query_counts.sh`) refer to the build's
+sample data, so rebuild before checking them.
+
 ## Views and queries
 
 - `sql/04_views.sql`: the required views `v_session_occupancy`, `v_upcoming_sessions`,
@@ -196,6 +215,7 @@ docs/
   normalization.md     Part B1–B4
   b2_output.txt        recorded output of the B2 check
   privileges.md        Final Part I: privilege matrix (role x table/view/routine)
+  performance.md       Final Part F: performance data, indexes, EXPLAIN before/after
   img/                 PNG exports of all diagrams
   diagrams/            Mermaid sources of the PNGs, mermaid_config.json, make_er_views.py
 sql/
@@ -206,6 +226,7 @@ sql/
   04_views.sql         M2: the five required views, the WITH CHECK OPTION view, v_audit_log
   05_security.sql      Final: roles, demo logins, least-privilege grants, row-level security
   06_seed.sql          M2: sample data for 2026 (generated)
+  07_indexes.sql       Final: foreign-key, composite, partial and expression indexes (Part F)
   10_queries.sql       M2: queries 1–20 with expected row counts
   20_tests.sql         Final: business-rule and procedure tests, G1 atomicity (rolled back)
   21_security_tests.sql  Final: allowed and denied actions per role and login (rolled back)
@@ -221,6 +242,10 @@ tests/
   mutation_check.out      output of the last mutation run
   login_demo.sh           the two demo users through real logins (after the build)
   privilege_matrix.sql    prints the privilege matrix of docs/privileges.md from the catalog
+perf/
+  generate_perf_data.sql  Part F: +315,436 answers of a consistent 2026 history (not in build.sh)
+  run_perf.sh             loads it, checks the invariants, EXPLAIN before/after, times all queries
+  explain_output.txt      output of the last run_perf.sh (real EXPLAIN ANALYZE, BUFFERS)
 ```
 
 ## Running the B2 lossless-join check
