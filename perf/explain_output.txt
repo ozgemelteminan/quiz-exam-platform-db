@@ -8,71 +8,71 @@ index: registration_session_idx
 BEFORE (index dropped inside a rolled-back transaction)
                                                                           QUERY PLAN                                                                           
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------
- WindowAgg  (cost=18424773.26..18425117.06 rows=17190 width=36) (actual time=57720.847..57720.862 rows=27 loops=1)
-   Buffers: shared hit=22707752 read=1
-   ->  Sort  (cost=18424773.26..18424816.24 rows=17190 width=28) (actual time=57720.817..57720.821 rows=27 loops=1)
+ WindowAgg  (cost=18424769.56..18425113.38 rows=17191 width=36) (actual time=40753.403..40753.416 rows=27 loops=1)
+   Buffers: shared hit=22707752
+   ->  Sort  (cost=18424769.56..18424812.54 rows=17191 width=28) (actual time=40753.369..40753.373 rows=27 loops=1)
          Sort Key: m.created_at, m.movement_id
          Sort Method: quicksort  Memory: 26kB
-         Buffers: shared hit=22707752 read=1
-         ->  Nested Loop  (cost=0.28..18423564.01 rows=17190 width=28) (actual time=747.362..57720.735 rows=27 loops=1)
+         Buffers: shared hit=22707752
+         ->  Nested Loop  (cost=0.28..18423560.23 rows=17191 width=28) (actual time=558.689..40753.282 rows=27 loops=1)
                Join Filter: ((m.session_id = s.session_id) OR (SubPlan 1))
                Rows Removed by Join Filter: 34353
-               Buffers: shared hit=22707746 read=1
-               ->  Nested Loop  (cost=0.28..13.46 rows=1 width=4) (actual time=0.042..0.048 rows=1 loops=1)
-                     Buffers: shared hit=3 read=1
+               Buffers: shared hit=22707746
+               ->  Nested Loop  (cost=0.28..10.68 rows=1 width=4) (actual time=0.022..0.028 rows=1 loops=1)
+                     Buffers: shared hit=4
                      ->  Seq Scan on room r  (cost=0.00..1.15 rows=1 width=4) (actual time=0.006..0.010 rows=1 loops=1)
                            Filter: (room_code = 'KDK-A102'::text)
                            Rows Removed by Filter: 11
                            Buffers: shared hit=1
-                     ->  Index Scan using exam_session_room_time on exam_session s  (cost=0.28..8.30 rows=1 width=8) (actual time=0.035..0.035 rows=1 loops=1)
+                     ->  Index Scan using exam_session_room_time on exam_session s  (cost=0.28..8.30 rows=1 width=8) (actual time=0.015..0.016 rows=1 loops=1)
                            Index Cond: ((room_id = r.room_id) AND (starts_at = '2026-06-09 10:30:00+00'::timestamp with time zone))
-                           Buffers: shared hit=2 read=1
-               ->  Seq Scan on seat_movement m  (cost=0.00..597.80 rows=34380 width=32) (actual time=0.003..14.928 rows=34380 loops=1)
-                     Buffers: shared hit=254
+                           Buffers: shared hit=3
+               ->  Seq Scan on seat_movement m  (cost=0.00..596.80 rows=34380 width=32) (actual time=0.004..20.591 rows=34380 loops=1)
+                     Buffers: shared hit=253
                SubPlan 1
-                 ->  Seq Scan on registration g  (cost=0.00..1071.64 rows=23 width=4) (actual time=0.025..1.673 rows=22 loops=34379)
+                 ->  Seq Scan on registration g  (cost=0.00..1071.64 rows=23 width=4) (actual time=0.018..1.179 rows=22 loops=34379)
                        Filter: (session_id = s.session_id)
                        Rows Removed by Filter: 32805
                        Buffers: shared hit=22707489
  Planning:
-   Buffers: shared hit=297
- Planning Time: 0.816 ms
- Execution Time: 57720.926 ms
+   Buffers: shared hit=301
+ Planning Time: 0.630 ms
+ Execution Time: 40753.474 ms
 (30 rows)
 
 AFTER (with the index)
                                                                                QUERY PLAN                                                                               
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- WindowAgg  (cost=88973.81..89317.61 rows=17190 width=36) (actual time=172.931..172.947 rows=27 loops=1)
-   Buffers: shared hit=69023
-   ->  Sort  (cost=88973.81..89016.79 rows=17190 width=28) (actual time=172.909..172.913 rows=27 loops=1)
+ WindowAgg  (cost=88970.11..89313.93 rows=17191 width=36) (actual time=103.511..103.526 rows=27 loops=1)
+   Buffers: shared hit=69022
+   ->  Sort  (cost=88970.11..89013.09 rows=17191 width=28) (actual time=103.486..103.491 rows=27 loops=1)
          Sort Key: m.created_at, m.movement_id
          Sort Method: quicksort  Memory: 26kB
-         Buffers: shared hit=69023
-         ->  Nested Loop  (cost=0.28..87764.56 rows=17190 width=28) (actual time=2.124..172.876 rows=27 loops=1)
+         Buffers: shared hit=69022
+         ->  Nested Loop  (cost=0.28..87760.78 rows=17191 width=28) (actual time=1.531..103.452 rows=27 loops=1)
                Join Filter: ((m.session_id = s.session_id) OR (SubPlan 1))
                Rows Removed by Join Filter: 34353
-               Buffers: shared hit=69017
-               ->  Nested Loop  (cost=0.28..13.46 rows=1 width=4) (actual time=0.027..0.032 rows=1 loops=1)
+               Buffers: shared hit=69016
+               ->  Nested Loop  (cost=0.28..10.68 rows=1 width=4) (actual time=0.025..0.031 rows=1 loops=1)
                      Buffers: shared hit=4
-                     ->  Seq Scan on room r  (cost=0.00..1.15 rows=1 width=4) (actual time=0.005..0.010 rows=1 loops=1)
+                     ->  Seq Scan on room r  (cost=0.00..1.15 rows=1 width=4) (actual time=0.006..0.011 rows=1 loops=1)
                            Filter: (room_code = 'KDK-A102'::text)
                            Rows Removed by Filter: 11
                            Buffers: shared hit=1
-                     ->  Index Scan using exam_session_room_time on exam_session s  (cost=0.28..8.30 rows=1 width=8) (actual time=0.019..0.019 rows=1 loops=1)
+                     ->  Index Scan using exam_session_room_time on exam_session s  (cost=0.28..8.30 rows=1 width=8) (actual time=0.017..0.017 rows=1 loops=1)
                            Index Cond: ((room_id = r.room_id) AND (starts_at = '2026-06-09 10:30:00+00'::timestamp with time zone))
                            Buffers: shared hit=3
-               ->  Seq Scan on seat_movement m  (cost=0.00..597.80 rows=34380 width=32) (actual time=0.005..3.554 rows=34380 loops=1)
-                     Buffers: shared hit=254
+               ->  Seq Scan on seat_movement m  (cost=0.00..596.80 rows=34380 width=32) (actual time=0.005..1.965 rows=34380 loops=1)
+                     Buffers: shared hit=253
                SubPlan 1
-                 ->  Index Only Scan using registration_session_idx on registration g  (cost=0.29..4.69 rows=23 width=4) (actual time=0.001..0.003 rows=22 loops=34379)
+                 ->  Index Only Scan using registration_session_idx on registration g  (cost=0.29..4.69 rows=23 width=4) (actual time=0.001..0.002 rows=22 loops=34379)
                        Index Cond: (session_id = s.session_id)
                        Heap Fetches: 0
                        Buffers: shared hit=68759
  Planning:
-   Buffers: shared hit=310
- Planning Time: 0.842 ms
- Execution Time: 173.020 ms
+   Buffers: shared hit=320
+ Planning Time: 0.824 ms
+ Execution Time: 103.595 ms
 (30 rows)
 
 ======================================================================
@@ -82,196 +82,196 @@ index: registration_session_idx, exam_question_version_idx
 BEFORE (index dropped inside a rolled-back transaction)
                                                                                          QUERY PLAN                                                                                         
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- GroupAggregate  (cost=2793.42..1158486.14 rows=42 width=87) (actual time=145.017..6421.361 rows=42 loops=1)
+ GroupAggregate  (cost=2786.90..1155693.29 rows=42 width=87) (actual time=102.154..4331.940 rows=42 loops=1)
    Group Key: e.exam_id
-   Buffers: shared hit=8039441 read=5
-   ->  Nested Loop Left Join  (cost=2793.42..1158480.16 rows=428 width=80) (actual time=21.662..6420.380 rows=428 loops=1)
-         Buffers: shared hit=8039441 read=5
-         ->  Merge Left Join  (cost=86.93..93.56 rows=428 width=64) (actual time=1.276..2.165 rows=428 loops=1)
+   Buffers: shared hit=8039983 read=38
+   ->  Nested Loop Left Join  (cost=2786.90..1155687.31 rows=428 width=80) (actual time=14.416..4330.854 rows=428 loops=1)
+         Buffers: shared hit=8039983 read=38
+         ->  Merge Left Join  (cost=86.93..93.56 rows=428 width=64) (actual time=0.735..1.936 rows=428 loops=1)
                Merge Cond: (e.exam_id = eq.exam_id)
                Buffers: shared hit=34
-               ->  Sort  (cost=60.95..61.05 rows=42 width=47) (actual time=1.075..1.115 rows=42 loops=1)
+               ->  Sort  (cost=60.95..61.05 rows=42 width=47) (actual time=0.641..0.682 rows=42 loops=1)
                      Sort Key: e.exam_id
                      Sort Method: quicksort  Memory: 28kB
                      Buffers: shared hit=31
-                     ->  Hash Join  (cost=58.27..59.81 rows=42 width=47) (actual time=1.030..1.056 rows=42 loops=1)
+                     ->  Hash Join  (cost=58.27..59.81 rows=42 width=47) (actual time=0.525..0.540 rows=42 loops=1)
                            Hash Cond: (e.exam_id = rt.exam_id)
                            Buffers: shared hit=31
-                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=39) (actual time=0.004..0.009 rows=42 loops=1)
+                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=39) (actual time=0.004..0.007 rows=42 loops=1)
                                  Buffers: shared hit=1
-                           ->  Hash  (cost=57.75..57.75 rows=42 width=12) (actual time=1.007..1.012 rows=42 loops=1)
+                           ->  Hash  (cost=57.75..57.75 rows=42 width=12) (actual time=0.505..0.511 rows=42 loops=1)
                                  Buckets: 1024  Batches: 1  Memory Usage: 10kB
                                  Buffers: shared hit=30
-                                 ->  Subquery Scan on rt  (cost=56.91..57.75 rows=42 width=12) (actual time=0.978..0.996 rows=42 loops=1)
+                                 ->  Subquery Scan on rt  (cost=56.91..57.75 rows=42 width=12) (actual time=0.491..0.503 rows=42 loops=1)
                                        Buffers: shared hit=30
-                                       ->  HashAggregate  (cost=56.91..57.33 rows=42 width=12) (actual time=0.962..0.973 rows=42 loops=1)
+                                       ->  HashAggregate  (cost=56.91..57.33 rows=42 width=12) (actual time=0.491..0.499 rows=42 loops=1)
                                              Group Key: e_1.exam_id
                                              Batches: 1  Memory Usage: 24kB
                                              Buffers: shared hit=30
-                                             ->  Hash Right Join  (cost=1.94..49.65 rows=1451 width=20) (actual time=0.040..0.703 rows=1453 loops=1)
+                                             ->  Hash Right Join  (cost=1.94..49.65 rows=1451 width=20) (actual time=0.038..0.363 rows=1453 loops=1)
                                                    Hash Cond: (s.exam_id = e_1.exam_id)
                                                    Buffers: shared hit=30
-                                                   ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=12) (actual time=0.001..0.251 rows=1451 loops=1)
+                                                   ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=12) (actual time=0.002..0.108 rows=1451 loops=1)
                                                          Buffers: shared hit=29
-                                                   ->  Hash  (cost=1.42..1.42 rows=42 width=12) (actual time=0.024..0.025 rows=42 loops=1)
+                                                   ->  Hash  (cost=1.42..1.42 rows=42 width=12) (actual time=0.023..0.024 rows=42 loops=1)
                                                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
                                                          Buffers: shared hit=1
-                                                         ->  Seq Scan on exam e_1  (cost=0.00..1.42 rows=42 width=12) (actual time=0.003..0.009 rows=42 loops=1)
+                                                         ->  Seq Scan on exam e_1  (cost=0.00..1.42 rows=42 width=12) (actual time=0.002..0.007 rows=42 loops=1)
                                                                Buffers: shared hit=1
-               ->  Sort  (cost=25.99..27.06 rows=428 width=21) (actual time=0.194..0.365 rows=428 loops=1)
+               ->  Sort  (cost=25.99..27.06 rows=428 width=21) (actual time=0.089..0.308 rows=428 loops=1)
                      Sort Key: eq.exam_id
                      Sort Method: quicksort  Memory: 45kB
                      Buffers: shared hit=3
-                     ->  Seq Scan on exam_question eq  (cost=0.00..7.28 rows=428 width=21) (actual time=0.008..0.075 rows=428 loops=1)
+                     ->  Seq Scan on exam_question eq  (cost=0.00..7.28 rows=428 width=21) (actual time=0.006..0.035 rows=428 loops=1)
                            Buffers: shared hit=3
-         ->  Aggregate  (cost=2706.49..2706.50 rows=1 width=32) (actual time=14.994..14.994 rows=1 loops=428)
-               Buffers: shared hit=8039407 read=5
-               ->  GroupAggregate  (cost=2697.56..2702.91 rows=238 width=41) (actual time=14.613..14.931 rows=467 loops=428)
+         ->  Aggregate  (cost=2699.96..2699.98 rows=1 width=32) (actual time=10.112..10.112 rows=1 loops=428)
+               Buffers: shared hit=8039949 read=38
+               ->  GroupAggregate  (cost=2691.03..2696.39 rows=238 width=41) (actual time=9.873..10.071 rows=473 loops=428)
                      Group Key: x.answer_id, eq_1.points
-                     Buffers: shared hit=8039407 read=5
-                     ->  Sort  (cost=2697.56..2698.15 rows=238 width=13) (actual time=14.606..14.633 rows=467 loops=428)
+                     Buffers: shared hit=8039949 read=38
+                     ->  Sort  (cost=2691.03..2691.63 rows=238 width=13) (actual time=9.864..9.883 rows=473 loops=428)
                            Sort Key: x.answer_id, eq_1.points
                            Sort Method: quicksort  Memory: 25kB
-                           Buffers: shared hit=8039407 read=5
-                           ->  Nested Loop  (cost=58.69..2688.16 rows=238 width=13) (actual time=7.666..14.486 rows=467 loops=428)
-                                 Buffers: shared hit=8039404 read=5
-                                 ->  Nested Loop  (cost=58.26..2335.57 rows=715 width=9) (actual time=0.820..11.816 rows=1638 loops=428)
+                           Buffers: shared hit=8039949 read=38
+                           ->  Nested Loop  (cost=58.69..2681.64 rows=238 width=13) (actual time=5.080..9.792 rows=473 loops=428)
+                                 Buffers: shared hit=8039946 read=38
+                                 ->  Nested Loop  (cost=58.26..2329.32 rows=715 width=9) (actual time=0.493..7.857 rows=1638 loops=428)
                                        Join Filter: (x."position" = eq_1."position")
                                        Rows Removed by Join Filter: 7149
-                                       Buffers: shared hit=5234836 read=5
-                                       ->  Nested Loop  (cost=57.84..1446.54 rows=772 width=13) (actual time=0.814..7.657 rows=1638 loops=428)
+                                       Buffers: shared hit=5235411 read=5
+                                       ->  Nested Loop  (cost=57.84..1446.07 rows=772 width=13) (actual time=0.487..5.093 rows=1638 loops=428)
                                              Buffers: shared hit=2407387 read=5
-                                             ->  Hash Join  (cost=57.55..1177.96 rows=777 width=13) (actual time=0.390..5.675 rows=1650 loops=428)
+                                             ->  Hash Join  (cost=57.55..1177.96 rows=777 width=13) (actual time=0.265..3.807 rows=1650 loops=428)
                                                    Hash Cond: (g.session_id = s_1.session_id)
                                                    Buffers: shared hit=293960
-                                                   ->  Seq Scan on registration g  (cost=0.00..989.51 rows=32851 width=8) (actual time=0.001..2.368 rows=32851 loops=424)
+                                                   ->  Seq Scan on registration g  (cost=0.00..989.51 rows=32851 width=8) (actual time=0.001..1.671 rows=32851 loops=424)
                                                          Buffers: shared hit=280264
-                                                   ->  Hash  (cost=57.13..57.13 rows=34 width=13) (actual time=0.275..0.275 rows=73 loops=428)
+                                                   ->  Hash  (cost=57.13..57.13 rows=34 width=13) (actual time=0.191..0.191 rows=73 loops=428)
                                                          Buckets: 1024  Batches: 1  Memory Usage: 18kB
                                                          Buffers: shared hit=13696
-                                                         ->  Hash Join  (cost=9.43..57.13 rows=34 width=13) (actual time=0.042..0.263 rows=73 loops=428)
+                                                         ->  Hash Join  (cost=9.43..57.13 rows=34 width=13) (actual time=0.030..0.182 rows=73 loops=428)
                                                                Hash Cond: (s_1.exam_id = eq_1.exam_id)
                                                                Buffers: shared hit=13696
-                                                               ->  Seq Scan on exam_session s_1  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.001..0.106 rows=1451 loops=428)
+                                                               ->  Seq Scan on exam_session s_1  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.001..0.076 rows=1451 loops=428)
                                                                      Buffers: shared hit=12412
-                                                               ->  Hash  (cost=9.42..9.42 rows=1 width=13) (actual time=0.028..0.028 rows=2 loops=428)
+                                                               ->  Hash  (cost=9.42..9.42 rows=1 width=13) (actual time=0.020..0.020 rows=2 loops=428)
                                                                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                                      Buffers: shared hit=1284
-                                                                     ->  Seq Scan on exam_question eq_1  (cost=0.00..9.42 rows=1 width=13) (actual time=0.012..0.026 rows=2 loops=428)
+                                                                     ->  Seq Scan on exam_question eq_1  (cost=0.00..9.42 rows=1 width=13) (actual time=0.008..0.017 rows=2 loops=428)
                                                                            Filter: ((question_id = eq.question_id) AND (version_no = eq.version_no))
                                                                            Rows Removed by Filter: 426
                                                                            Buffers: shared hit=1284
                                              ->  Index Scan using attempt_registration_id_key on attempt a  (cost=0.29..0.35 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=706145)
                                                    Index Cond: (registration_id = g.registration_id)
                                                    Buffers: shared hit=2113427 read=5
-                                       ->  Index Scan using answer_pkey on answer x  (cost=0.42..1.03 rows=10 width=12) (actual time=0.001..0.002 rows=5 loops=701142)
+                                       ->  Index Scan using answer_pkey on answer x  (cost=0.42..1.02 rows=10 width=12) (actual time=0.001..0.001 rows=5 loops=701142)
                                              Index Cond: (attempt_id = a.attempt_id)
-                                             Buffers: shared hit=2827449
+                                             Buffers: shared hit=2828024
                                  ->  Index Scan using marking_pass_pkey on marking_pass p  (cost=0.42..0.48 rows=1 width=8) (actual time=0.001..0.001 rows=0 loops=701142)
                                        Index Cond: (answer_id = x.answer_id)
                                        Filter: (marked_at < rt.t)
                                        Rows Removed by Filter: 1
-                                       Buffers: shared hit=2804568
+                                       Buffers: shared hit=2804535 read=33
  Planning:
-   Buffers: shared hit=581
- Planning Time: 3.824 ms
- Execution Time: 6421.738 ms
+   Buffers: shared hit=593 read=1
+ Planning Time: 2.166 ms
+ Execution Time: 4332.233 ms
 (94 rows)
 
 AFTER (with the index)
                                                                                                     QUERY PLAN                                                                                                     
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- GroupAggregate  (cost=1719.80..698975.11 rows=42 width=87) (actual time=126.433..3963.724 rows=42 loops=1)
+ GroupAggregate  (cost=1713.27..696182.26 rows=42 width=87) (actual time=72.212..2937.058 rows=42 loops=1)
    Group Key: e.exam_id
-   Buffers: shared hit=7821910
-   ->  Nested Loop Left Join  (cost=1719.80..698969.13 rows=428 width=80) (actual time=14.836..3962.958 rows=428 loops=1)
-         Buffers: shared hit=7821910
-         ->  Merge Left Join  (cost=86.93..93.56 rows=428 width=64) (actual time=0.757..1.443 rows=428 loops=1)
+   Buffers: shared hit=7822485
+   ->  Nested Loop Left Join  (cost=1713.27..696176.28 rows=428 width=80) (actual time=11.094..2936.082 rows=428 loops=1)
+         Buffers: shared hit=7822485
+         ->  Merge Left Join  (cost=86.93..93.56 rows=428 width=64) (actual time=0.679..1.644 rows=428 loops=1)
                Merge Cond: (e.exam_id = eq.exam_id)
                Buffers: shared hit=34
-               ->  Sort  (cost=60.95..61.05 rows=42 width=47) (actual time=0.629..0.672 rows=42 loops=1)
+               ->  Sort  (cost=60.95..61.05 rows=42 width=47) (actual time=0.579..0.620 rows=42 loops=1)
                      Sort Key: e.exam_id
                      Sort Method: quicksort  Memory: 28kB
                      Buffers: shared hit=31
-                     ->  Hash Join  (cost=58.27..59.81 rows=42 width=47) (actual time=0.598..0.616 rows=42 loops=1)
+                     ->  Hash Join  (cost=58.27..59.81 rows=42 width=47) (actual time=0.552..0.568 rows=42 loops=1)
                            Hash Cond: (e.exam_id = rt.exam_id)
                            Buffers: shared hit=31
-                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=39) (actual time=0.003..0.006 rows=42 loops=1)
+                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=39) (actual time=0.004..0.007 rows=42 loops=1)
                                  Buffers: shared hit=1
-                           ->  Hash  (cost=57.75..57.75 rows=42 width=12) (actual time=0.583..0.588 rows=42 loops=1)
+                           ->  Hash  (cost=57.75..57.75 rows=42 width=12) (actual time=0.533..0.538 rows=42 loops=1)
                                  Buckets: 1024  Batches: 1  Memory Usage: 10kB
                                  Buffers: shared hit=30
-                                 ->  Subquery Scan on rt  (cost=56.91..57.75 rows=42 width=12) (actual time=0.567..0.580 rows=42 loops=1)
+                                 ->  Subquery Scan on rt  (cost=56.91..57.75 rows=42 width=12) (actual time=0.520..0.531 rows=42 loops=1)
                                        Buffers: shared hit=30
-                                       ->  HashAggregate  (cost=56.91..57.33 rows=42 width=12) (actual time=0.566..0.575 rows=42 loops=1)
+                                       ->  HashAggregate  (cost=56.91..57.33 rows=42 width=12) (actual time=0.519..0.527 rows=42 loops=1)
                                              Group Key: e_1.exam_id
                                              Batches: 1  Memory Usage: 24kB
                                              Buffers: shared hit=30
-                                             ->  Hash Right Join  (cost=1.94..49.65 rows=1451 width=20) (actual time=0.035..0.401 rows=1453 loops=1)
+                                             ->  Hash Right Join  (cost=1.94..49.65 rows=1451 width=20) (actual time=0.036..0.389 rows=1453 loops=1)
                                                    Hash Cond: (s.exam_id = e_1.exam_id)
                                                    Buffers: shared hit=30
-                                                   ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=12) (actual time=0.003..0.129 rows=1451 loops=1)
+                                                   ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=12) (actual time=0.003..0.172 rows=1451 loops=1)
                                                          Buffers: shared hit=29
                                                    ->  Hash  (cost=1.42..1.42 rows=42 width=12) (actual time=0.020..0.021 rows=42 loops=1)
                                                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
                                                          Buffers: shared hit=1
-                                                         ->  Seq Scan on exam e_1  (cost=0.00..1.42 rows=42 width=12) (actual time=0.002..0.008 rows=42 loops=1)
+                                                         ->  Seq Scan on exam e_1  (cost=0.00..1.42 rows=42 width=12) (actual time=0.002..0.006 rows=42 loops=1)
                                                                Buffers: shared hit=1
-               ->  Sort  (cost=25.99..27.06 rows=428 width=21) (actual time=0.125..0.257 rows=428 loops=1)
+               ->  Sort  (cost=25.99..27.06 rows=428 width=21) (actual time=0.097..0.278 rows=428 loops=1)
                      Sort Key: eq.exam_id
                      Sort Method: quicksort  Memory: 45kB
                      Buffers: shared hit=3
-                     ->  Seq Scan on exam_question eq  (cost=0.00..7.28 rows=428 width=21) (actual time=0.003..0.040 rows=428 loops=1)
+                     ->  Seq Scan on exam_question eq  (cost=0.00..7.28 rows=428 width=21) (actual time=0.006..0.037 rows=428 loops=1)
                            Buffers: shared hit=3
-         ->  Aggregate  (cost=1632.86..1632.88 rows=1 width=32) (actual time=9.254..9.254 rows=1 loops=428)
-               Buffers: shared hit=7821876
-               ->  GroupAggregate  (cost=1623.93..1629.29 rows=238 width=41) (actual time=8.918..9.199 rows=467 loops=428)
+         ->  Aggregate  (cost=1626.34..1626.35 rows=1 width=32) (actual time=6.854..6.854 rows=1 loops=428)
+               Buffers: shared hit=7822451
+               ->  GroupAggregate  (cost=1617.41..1622.76 rows=238 width=41) (actual time=6.616..6.813 rows=473 loops=428)
                      Group Key: x.answer_id, eq_1.points
-                     Buffers: shared hit=7821876
-                     ->  Sort  (cost=1623.93..1624.53 rows=238 width=13) (actual time=8.913..8.938 rows=467 loops=428)
+                     Buffers: shared hit=7822451
+                     ->  Sort  (cost=1617.41..1618.00 rows=238 width=13) (actual time=6.608..6.627 rows=473 loops=428)
                            Sort Key: x.answer_id, eq_1.points
                            Sort Method: quicksort  Memory: 25kB
-                           Buffers: shared hit=7821876
-                           ->  Nested Loop  (cost=9.73..1614.54 rows=238 width=13) (actual time=4.265..8.803 rows=467 loops=428)
-                                 Buffers: shared hit=7821873
-                                 ->  Nested Loop  (cost=9.30..1261.94 rows=715 width=9) (actual time=0.042..6.340 rows=1638 loops=428)
+                           Buffers: shared hit=7822451
+                           ->  Nested Loop  (cost=9.73..1608.01 rows=238 width=13) (actual time=3.140..6.538 rows=473 loops=428)
+                                 Buffers: shared hit=7822448
+                                 ->  Nested Loop  (cost=9.30..1255.69 rows=715 width=9) (actual time=0.041..4.631 rows=1638 loops=428)
                                        Join Filter: (x."position" = eq_1."position")
                                        Rows Removed by Join Filter: 7149
-                                       Buffers: shared hit=5017305
-                                       ->  Nested Loop  (cost=8.88..372.92 rows=772 width=13) (actual time=0.038..2.532 rows=1638 loops=428)
+                                       Buffers: shared hit=5017880
+                                       ->  Nested Loop  (cost=8.88..372.44 rows=772 width=13) (actual time=0.037..1.850 rows=1638 loops=428)
                                              Buffers: shared hit=2189856
-                                             ->  Nested Loop  (cost=8.59..104.33 rows=777 width=13) (actual time=0.022..0.709 rows=1650 loops=428)
+                                             ->  Nested Loop  (cost=8.59..104.33 rows=777 width=13) (actual time=0.023..0.561 rows=1650 loops=428)
                                                    Buffers: shared hit=76424
-                                                   ->  Hash Join  (cost=8.30..56.00 rows=34 width=13) (actual time=0.017..0.236 rows=73 loops=428)
+                                                   ->  Hash Join  (cost=8.30..56.00 rows=34 width=13) (actual time=0.017..0.187 rows=73 loops=428)
                                                          Hash Cond: (s_1.exam_id = eq_1.exam_id)
                                                          Buffers: shared hit=13955
-                                                         ->  Seq Scan on exam_session s_1  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.001..0.100 rows=1451 loops=428)
+                                                         ->  Seq Scan on exam_session s_1  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.001..0.084 rows=1451 loops=428)
                                                                Buffers: shared hit=12412
-                                                         ->  Hash  (cost=8.29..8.29 rows=1 width=13) (actual time=0.006..0.006 rows=2 loops=428)
+                                                         ->  Hash  (cost=8.29..8.29 rows=1 width=13) (actual time=0.007..0.007 rows=2 loops=428)
                                                                Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                                Buffers: shared hit=1543
-                                                               ->  Index Scan using exam_question_version_idx on exam_question eq_1  (cost=0.27..8.29 rows=1 width=13) (actual time=0.003..0.004 rows=2 loops=428)
+                                                               ->  Index Scan using exam_question_version_idx on exam_question eq_1  (cost=0.27..8.29 rows=1 width=13) (actual time=0.004..0.005 rows=2 loops=428)
                                                                      Index Cond: ((question_id = eq.question_id) AND (version_no = eq.version_no))
                                                                      Buffers: shared hit=1543
-                                                   ->  Index Only Scan using registration_session_idx on registration g  (cost=0.29..1.19 rows=23 width=8) (actual time=0.002..0.004 rows=23 loops=31203)
+                                                   ->  Index Only Scan using registration_session_idx on registration g  (cost=0.29..1.19 rows=23 width=8) (actual time=0.001..0.003 rows=23 loops=31203)
                                                          Index Cond: (session_id = s_1.session_id)
                                                          Heap Fetches: 0
                                                          Buffers: shared hit=62469
                                              ->  Index Scan using attempt_registration_id_key on attempt a  (cost=0.29..0.35 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=706145)
                                                    Index Cond: (registration_id = g.registration_id)
                                                    Buffers: shared hit=2113432
-                                       ->  Index Scan using answer_pkey on answer x  (cost=0.42..1.03 rows=10 width=12) (actual time=0.001..0.002 rows=5 loops=701142)
+                                       ->  Index Scan using answer_pkey on answer x  (cost=0.42..1.02 rows=10 width=12) (actual time=0.001..0.001 rows=5 loops=701142)
                                              Index Cond: (attempt_id = a.attempt_id)
-                                             Buffers: shared hit=2827449
+                                             Buffers: shared hit=2828024
                                  ->  Index Scan using marking_pass_pkey on marking_pass p  (cost=0.42..0.48 rows=1 width=8) (actual time=0.001..0.001 rows=0 loops=701142)
                                        Index Cond: (answer_id = x.answer_id)
                                        Filter: (marked_at < rt.t)
                                        Rows Removed by Filter: 1
                                        Buffers: shared hit=2804568
  Planning:
-   Buffers: shared hit=622
- Planning Time: 3.412 ms
- Execution Time: 3964.071 ms
+   Buffers: shared hit=619
+ Planning Time: 2.420 ms
+ Execution Time: 2937.377 ms
 (91 rows)
 
 ======================================================================
@@ -279,125 +279,125 @@ AFTER (with the index)
 index: marking_pass_marker_idx
 ----------------------------------------------------------------------
 BEFORE (index dropped inside a rolled-back transaction)
-                                                                            QUERY PLAN                                                                             
--------------------------------------------------------------------------------------------------------------------------------------------------------------------
- Sort  (cost=12831.15..12831.28 rows=50 width=76) (actual time=81.268..84.012 rows=12 loops=1)
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12772.79..12772.92 rows=50 width=76) (actual time=35.680..37.525 rows=12 loops=1)
    Sort Key: (count(*)) DESC, i.instructor_id
    Sort Method: quicksort  Memory: 26kB
-   Buffers: shared hit=4392
+   Buffers: shared hit=4328
    InitPlan 1 (returns $1)
-     ->  Aggregate  (cost=5247.60..5247.61 rows=1 width=32) (actual time=33.861..36.541 rows=1 loops=1)
-           Buffers: shared hit=2187
-           ->  Finalize GroupAggregate  (cost=5244.89..5247.36 rows=19 width=12) (actual time=33.835..36.530 rows=19 loops=1)
+     ->  Aggregate  (cost=5217.48..5217.49 rows=1 width=32) (actual time=12.134..13.901 rows=1 loops=1)
+           Buffers: shared hit=2155
+           ->  Finalize GroupAggregate  (cost=5214.77..5217.24 rows=19 width=12) (actual time=12.119..13.894 rows=19 loops=1)
                  Group Key: marking_pass.marker_id
-                 Buffers: shared hit=2187
-                 ->  Gather Merge  (cost=5244.89..5247.08 rows=19 width=12) (actual time=33.827..36.513 rows=34 loops=1)
+                 Buffers: shared hit=2155
+                 ->  Gather Merge  (cost=5214.77..5216.96 rows=19 width=12) (actual time=12.113..13.883 rows=34 loops=1)
                        Workers Planned: 1
                        Workers Launched: 1
-                       Buffers: shared hit=2187
-                       ->  Sort  (cost=4244.88..4244.93 rows=19 width=12) (actual time=28.858..28.860 rows=17 loops=2)
+                       Buffers: shared hit=2155
+                       ->  Sort  (cost=4214.76..4214.81 rows=19 width=12) (actual time=8.524..8.526 rows=17 loops=2)
                              Sort Key: marking_pass.marker_id
                              Sort Method: quicksort  Memory: 25kB
-                             Buffers: shared hit=2187
+                             Buffers: shared hit=2155
                              Worker 0:  Sort Method: quicksort  Memory: 25kB
-                             ->  Partial HashAggregate  (cost=4244.29..4244.48 rows=19 width=12) (actual time=28.827..28.832 rows=17 loops=2)
+                             ->  Partial HashAggregate  (cost=4214.17..4214.36 rows=19 width=12) (actual time=8.504..8.506 rows=17 loops=2)
                                    Group Key: marking_pass.marker_id
                                    Batches: 1  Memory Usage: 24kB
-                                   Buffers: shared hit=2180
+                                   Buffers: shared hit=2148
                                    Worker 0:  Batches: 1  Memory Usage: 24kB
-                                   ->  Parallel Seq Scan on marking_pass  (cost=0.00..4122.41 rows=24377 width=4) (actual time=0.011..18.879 rows=20821 loops=2)
+                                   ->  Parallel Seq Scan on marking_pass  (cost=0.00..4090.41 rows=24753 width=4) (actual time=0.007..6.815 rows=20821 loops=2)
                                          Filter: (marker_id IS NOT NULL)
                                          Rows Removed by Filter: 144284
-                                         Buffers: shared hit=2180
-   ->  Finalize GroupAggregate  (cost=7561.25..7582.13 rows=50 width=76) (actual time=81.192..81.291 rows=12 loops=1)
+                                         Buffers: shared hit=2148
+   ->  Finalize GroupAggregate  (cost=7533.01..7553.89 rows=50 width=76) (actual time=35.647..35.741 rows=12 loops=1)
          Group Key: i.instructor_id, d.name
          Filter: ((count(*))::numeric > $1)
          Rows Removed by Filter: 7
-         Buffers: shared hit=3471
-         ->  Gather Merge  (cost=7561.25..7578.50 rows=150 width=44) (actual time=47.285..47.360 rows=35 loops=1)
+         Buffers: shared hit=3709
+         ->  Gather Merge  (cost=7533.01..7550.26 rows=150 width=44) (actual time=23.474..23.556 rows=34 loops=1)
                Workers Planned: 1
                Workers Launched: 1
-               Buffers: shared hit=2202
-               ->  Sort  (cost=6561.24..6561.62 rows=150 width=44) (actual time=44.804..44.811 rows=18 loops=2)
+               Buffers: shared hit=2170
+               ->  Sort  (cost=6533.00..6533.38 rows=150 width=44) (actual time=21.790..21.798 rows=17 loops=2)
                      Sort Key: i.instructor_id, d.name
                      Sort Method: quicksort  Memory: 26kB
-                     Buffers: shared hit=2202
+                     Buffers: shared hit=2170
                      Worker 0:  Sort Method: quicksort  Memory: 26kB
-                     ->  Partial HashAggregate  (cost=6554.32..6555.82 rows=150 width=44) (actual time=44.765..44.775 rows=18 loops=2)
+                     ->  Partial HashAggregate  (cost=6526.08..6527.58 rows=150 width=44) (actual time=21.759..21.768 rows=17 loops=2)
                            Group Key: i.instructor_id, d.name
                            Batches: 1  Memory Usage: 40kB
-                           Buffers: shared hit=2187
+                           Buffers: shared hit=2155
                            Worker 0:  Batches: 1  Memory Usage: 40kB
-                           ->  Hash Join  (cost=2.93..5097.51 rows=194241 width=36) (actual time=0.108..38.930 rows=20821 loops=2)
+                           ->  Hash Join  (cost=2.93..5069.27 rows=194241 width=36) (actual time=0.079..19.422 rows=20821 loops=2)
                                  Hash Cond: (p.marker_id = i.instructor_id)
-                                 Buffers: shared hit=2187
-                                 ->  Parallel Seq Scan on marking_pass p  (cost=0.00..4122.41 rows=194241 width=4) (actual time=0.013..16.803 rows=165104 loops=2)
-                                       Buffers: shared hit=2180
-                                 ->  Hash  (cost=2.56..2.56 rows=30 width=36) (actual time=0.066..0.069 rows=30 loops=2)
+                                 Buffers: shared hit=2155
+                                 ->  Parallel Seq Scan on marking_pass p  (cost=0.00..4090.41 rows=194241 width=4) (actual time=0.010..9.361 rows=165104 loops=2)
+                                       Buffers: shared hit=2148
+                                 ->  Hash  (cost=2.56..2.56 rows=30 width=36) (actual time=0.045..0.049 rows=30 loops=2)
                                        Buckets: 1024  Batches: 1  Memory Usage: 11kB
                                        Buffers: shared hit=4
-                                       ->  Hash Join  (cost=1.11..2.56 rows=30 width=36) (actual time=0.043..0.058 rows=30 loops=2)
+                                       ->  Hash Join  (cost=1.11..2.56 rows=30 width=36) (actual time=0.033..0.042 rows=30 loops=2)
                                              Hash Cond: (i.department_id = d.department_id)
                                              Buffers: shared hit=4
-                                             ->  Seq Scan on instructor i  (cost=0.00..1.30 rows=30 width=19) (actual time=0.006..0.009 rows=30 loops=2)
+                                             ->  Seq Scan on instructor i  (cost=0.00..1.30 rows=30 width=19) (actual time=0.005..0.007 rows=30 loops=2)
                                                    Buffers: shared hit=2
-                                             ->  Hash  (cost=1.05..1.05 rows=5 width=25) (actual time=0.019..0.020 rows=5 loops=2)
+                                             ->  Hash  (cost=1.05..1.05 rows=5 width=25) (actual time=0.014..0.016 rows=5 loops=2)
                                                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                    Buffers: shared hit=2
-                                                   ->  Seq Scan on department d  (cost=0.00..1.05 rows=5 width=25) (actual time=0.005..0.006 rows=5 loops=2)
+                                                   ->  Seq Scan on department d  (cost=0.00..1.05 rows=5 width=25) (actual time=0.004..0.005 rows=5 loops=2)
                                                          Buffers: shared hit=2
  Planning:
    Buffers: shared hit=230
- Planning Time: 2.060 ms
- Execution Time: 84.491 ms
+ Planning Time: 0.951 ms
+ Execution Time: 37.795 ms
 (69 rows)
 
 AFTER (with the index)
                                                                                 QUERY PLAN                                                                                
 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- Sort  (cost=4246.66..4246.78 rows=50 width=76) (actual time=32.515..32.527 rows=12 loops=1)
+ Sort  (cost=4122.39..4122.51 rows=50 width=76) (actual time=14.743..14.748 rows=12 loops=1)
    Sort Key: (count(*)) DESC, i.instructor_id
    Sort Method: quicksort  Memory: 26kB
-   Buffers: shared hit=54 read=41
+   Buffers: shared hit=88 read=1
    InitPlan 1 (returns $0)
-     ->  Aggregate  (cost=1128.85..1128.86 rows=1 width=32) (actual time=8.716..8.717 rows=1 loops=1)
-           Buffers: shared hit=45
-           ->  GroupAggregate  (cost=0.29..1128.61 rows=19 width=12) (actual time=0.745..8.706 rows=19 loops=1)
+     ->  Aggregate  (cost=1010.32..1010.33 rows=1 width=32) (actual time=4.374..4.375 rows=1 loops=1)
+           Buffers: shared hit=42
+           ->  GroupAggregate  (cost=0.29..1010.08 rows=19 width=12) (actual time=0.359..4.368 rows=19 loops=1)
                  Group Key: marking_pass.marker_id
-                 Buffers: shared hit=45
-                 ->  Index Only Scan using marking_pass_marker_idx on marking_pass  (cost=0.29..921.21 rows=41441 width=4) (actual time=0.042..4.641 rows=41642 loops=1)
-                       Heap Fetches: 35
-                       Buffers: shared hit=45
-   ->  HashAggregate  (cost=3113.89..3116.39 rows=50 width=76) (actual time=32.476..32.497 rows=12 loops=1)
+                 Buffers: shared hit=42
+                 ->  Index Only Scan using marking_pass_marker_idx on marking_pass  (cost=0.29..799.49 rows=42080 width=4) (actual time=0.016..2.242 rows=41642 loops=1)
+                       Heap Fetches: 0
+                       Buffers: shared hit=42
+   ->  HashAggregate  (cost=3108.15..3110.65 rows=50 width=76) (actual time=14.718..14.727 rows=12 loops=1)
          Group Key: i.instructor_id, d.name
          Filter: ((count(*))::numeric > $0)
          Batches: 1  Memory Usage: 40kB
          Rows Removed by Filter: 7
-         Buffers: shared hit=51 read=41
-         ->  Merge Join  (cost=3.58..637.32 rows=330209 width=36) (actual time=0.212..13.040 rows=41642 loops=1)
+         Buffers: shared hit=85 read=1
+         ->  Merge Join  (cost=3.58..631.58 rows=330209 width=36) (actual time=0.073..6.149 rows=41642 loops=1)
                Merge Cond: (i.instructor_id = p.marker_id)
-               Buffers: shared hit=6 read=41
-               ->  Sort  (cost=3.29..3.37 rows=30 width=36) (actual time=0.076..0.089 rows=29 loops=1)
+               Buffers: shared hit=43 read=1
+               ->  Sort  (cost=3.29..3.37 rows=30 width=36) (actual time=0.045..0.051 rows=29 loops=1)
                      Sort Key: i.instructor_id
                      Sort Method: quicksort  Memory: 26kB
                      Buffers: shared hit=2
-                     ->  Hash Join  (cost=1.11..2.56 rows=30 width=36) (actual time=0.042..0.064 rows=30 loops=1)
+                     ->  Hash Join  (cost=1.11..2.56 rows=30 width=36) (actual time=0.029..0.037 rows=30 loops=1)
                            Hash Cond: (i.department_id = d.department_id)
                            Buffers: shared hit=2
-                           ->  Seq Scan on instructor i  (cost=0.00..1.30 rows=30 width=19) (actual time=0.006..0.009 rows=30 loops=1)
+                           ->  Seq Scan on instructor i  (cost=0.00..1.30 rows=30 width=19) (actual time=0.004..0.005 rows=30 loops=1)
                                  Buffers: shared hit=1
-                           ->  Hash  (cost=1.05..1.05 rows=5 width=25) (actual time=0.014..0.022 rows=5 loops=1)
+                           ->  Hash  (cost=1.05..1.05 rows=5 width=25) (actual time=0.011..0.012 rows=5 loops=1)
                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                  Buffers: shared hit=1
-                                 ->  Seq Scan on department d  (cost=0.00..1.05 rows=5 width=25) (actual time=0.003..0.004 rows=5 loops=1)
+                                 ->  Seq Scan on department d  (cost=0.00..1.05 rows=5 width=25) (actual time=0.002..0.003 rows=5 loops=1)
                                        Buffers: shared hit=1
-               ->  Index Only Scan using marking_pass_marker_idx on marking_pass p  (cost=0.29..921.21 rows=330209 width=4) (actual time=0.132..5.673 rows=41642 loops=1)
-                     Heap Fetches: 35
-                     Buffers: shared hit=4 read=41
+               ->  Index Only Scan using marking_pass_marker_idx on marking_pass p  (cost=0.29..799.49 rows=330209 width=4) (actual time=0.024..2.431 rows=41642 loops=1)
+                     Heap Fetches: 0
+                     Buffers: shared hit=41 read=1
  Planning:
    Buffers: shared hit=247
- Planning Time: 1.106 ms
- Execution Time: 32.728 ms
+ Planning Time: 0.733 ms
+ Execution Time: 14.885 ms
 (43 rows)
 
 ======================================================================
@@ -407,86 +407,86 @@ index: registration_graded_month_idx
 BEFORE (index dropped inside a rolled-back transaction)
                                                                                   QUERY PLAN                                                                                  
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- GroupAggregate  (cost=1473.88..1477.70 rows=15 width=110) (actual time=32.150..36.818 rows=8 loops=1)
+ GroupAggregate  (cost=1473.88..1477.70 rows=15 width=110) (actual time=13.725..16.246 rows=8 loops=1)
    Group Key: co.course_code, co.title
    Buffers: shared hit=695
-   ->  Sort  (cost=1473.88..1474.29 rows=163 width=50) (actual time=31.559..32.207 rows=8172 loops=1)
+   ->  Sort  (cost=1473.88..1474.29 rows=163 width=50) (actual time=13.374..13.726 rows=8172 loops=1)
          Sort Key: co.course_code, co.title
          Sort Method: quicksort  Memory: 838kB
          Buffers: shared hit=695
-         ->  Hash Join  (cost=65.07..1467.89 rows=163 width=50) (actual time=1.054..27.903 rows=8172 loops=1)
+         ->  Hash Join  (cost=65.07..1467.89 rows=163 width=50) (actual time=0.546..11.666 rows=8172 loops=1)
                Hash Cond: (s.exam_id = e.exam_id)
                Buffers: shared hit=692
-               ->  Hash Join  (cost=61.65..1462.22 rows=163 width=17) (actual time=0.965..25.368 rows=8172 loops=1)
+               ->  Hash Join  (cost=61.65..1462.22 rows=163 width=17) (actual time=0.485..10.554 rows=8172 loops=1)
                      Hash Cond: (g.session_id = s.session_id)
                      Buffers: shared hit=690
-                     ->  Seq Scan on registration g  (cost=0.00..1400.15 rows=163 width=17) (actual time=0.427..22.618 rows=8172 loops=1)
+                     ->  Seq Scan on registration g  (cost=0.00..1400.15 rows=163 width=17) (actual time=0.235..9.348 rows=8172 loops=1)
                            Filter: ((status = 'GRADED'::text) AND ((date_trunc('month'::text, (graded_at AT TIME ZONE 'Europe/Istanbul'::text)))::date = '2026-06-01'::date))
                            Rows Removed by Filter: 24679
                            Buffers: shared hit=661
-                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.522..0.522 rows=1451 loops=1)
+                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.236..0.237 rows=1451 loops=1)
                            Buckets: 2048  Batches: 1  Memory Usage: 73kB
                            Buffers: shared hit=29
-                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.003..0.249 rows=1451 loops=1)
+                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.003..0.117 rows=1451 loops=1)
                                  Buffers: shared hit=29
-               ->  Hash  (cost=2.90..2.90 rows=42 width=41) (actual time=0.075..0.077 rows=42 loops=1)
+               ->  Hash  (cost=2.90..2.90 rows=42 width=41) (actual time=0.050..0.052 rows=42 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 12kB
                      Buffers: shared hit=2
-                     ->  Hash Join  (cost=1.34..2.90 rows=42 width=41) (actual time=0.039..0.059 rows=42 loops=1)
+                     ->  Hash Join  (cost=1.34..2.90 rows=42 width=41) (actual time=0.033..0.044 rows=42 loops=1)
                            Hash Cond: (e.course_id = co.course_id)
                            Buffers: shared hit=2
-                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.004..0.008 rows=42 loops=1)
+                           ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.003..0.005 rows=42 loops=1)
                                  Buffers: shared hit=1
-                           ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.019..0.019 rows=15 loops=1)
+                           ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.016..0.017 rows=15 loops=1)
                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                  Buffers: shared hit=1
-                                 ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.003..0.006 rows=15 loops=1)
+                                 ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.003..0.005 rows=15 loops=1)
                                        Buffers: shared hit=1
  Planning:
    Buffers: shared hit=491
- Planning Time: 1.761 ms
- Execution Time: 37.010 ms
+ Planning Time: 1.176 ms
+ Execution Time: 16.379 ms
 (39 rows)
 
 AFTER (with the index)
                                                                                   QUERY PLAN                                                                                   
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- HashAggregate  (cost=963.65..964.21 rows=15 width=110) (actual time=16.082..16.103 rows=8 loops=1)
+ HashAggregate  (cost=958.27..958.83 rows=15 width=110) (actual time=6.548..6.558 rows=8 loops=1)
    Group Key: co.course_code, co.title
    Batches: 1  Memory Usage: 24kB
-   Buffers: shared hit=126
-   ->  Hash Join  (cost=65.22..821.46 rows=8125 width=50) (actual time=0.676..10.314 rows=8172 loops=1)
+   Buffers: shared hit=127
+   ->  Hash Join  (cost=65.22..817.02 rows=8071 width=50) (actual time=0.368..4.260 rows=8172 loops=1)
          Hash Cond: (e.course_id = co.course_id)
-         Buffers: shared hit=126
-         ->  Hash Join  (cost=63.88..792.77 rows=8125 width=28) (actual time=0.637..8.127 rows=8172 loops=1)
+         Buffers: shared hit=127
+         ->  Hash Join  (cost=63.88..788.52 rows=8071 width=28) (actual time=0.345..3.356 rows=8172 loops=1)
                Hash Cond: (s.exam_id = e.exam_id)
-               Buffers: shared hit=125
-               ->  Hash Join  (cost=61.94..767.35 rows=8125 width=17) (actual time=0.598..5.794 rows=8172 loops=1)
+               Buffers: shared hit=126
+               ->  Hash Join  (cost=61.94..763.25 rows=8071 width=17) (actual time=0.287..2.395 rows=8172 loops=1)
                      Hash Cond: (g.session_id = s.session_id)
-                     Buffers: shared hit=124
-                     ->  Index Scan using registration_graded_month_idx on registration g  (cost=0.29..684.31 rows=8125 width=17) (actual time=0.018..2.551 rows=8172 loops=1)
+                     Buffers: shared hit=125
+                     ->  Index Scan using registration_graded_month_idx on registration g  (cost=0.29..680.35 rows=8071 width=17) (actual time=0.020..1.109 rows=8172 loops=1)
                            Index Cond: ((date_trunc('month'::text, (graded_at AT TIME ZONE 'Europe/Istanbul'::text)))::date = '2026-06-01'::date)
                            Filter: (status = 'GRADED'::text)
-                           Buffers: shared hit=95
-                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.561..0.562 rows=1451 loops=1)
+                           Buffers: shared hit=96
+                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.256..0.257 rows=1451 loops=1)
                            Buckets: 2048  Batches: 1  Memory Usage: 73kB
                            Buffers: shared hit=29
-                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.002..0.255 rows=1451 loops=1)
+                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.002..0.131 rows=1451 loops=1)
                                  Buffers: shared hit=29
-               ->  Hash  (cost=1.42..1.42 rows=42 width=19) (actual time=0.024..0.024 rows=42 loops=1)
+               ->  Hash  (cost=1.42..1.42 rows=42 width=19) (actual time=0.014..0.015 rows=42 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 11kB
                      Buffers: shared hit=1
-                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.002..0.010 rows=42 loops=1)
+                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.002..0.008 rows=42 loops=1)
                            Buffers: shared hit=1
-         ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.022..0.022 rows=15 loops=1)
+         ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.015..0.015 rows=15 loops=1)
                Buckets: 1024  Batches: 1  Memory Usage: 9kB
                Buffers: shared hit=1
-               ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.005..0.008 rows=15 loops=1)
+               ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.004..0.005 rows=15 loops=1)
                      Buffers: shared hit=1
  Planning:
    Buffers: shared hit=520
- Planning Time: 1.902 ms
- Execution Time: 16.243 ms
+ Planning Time: 1.145 ms
+ Execution Time: 6.647 ms
 (36 rows)
 
 ======================================================================
@@ -494,42 +494,42 @@ AFTER (with the index)
 ----------------------------------------------------------------------
                                                                                                                                           QUERY PLAN                                                                                                                                           
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- HashAggregate  (cost=2972.15..2975.53 rows=90 width=110) (actual time=107.723..107.798 rows=33 loops=1)
+ HashAggregate  (cost=2972.26..2975.64 rows=90 width=110) (actual time=70.935..70.973 rows=33 loops=1)
    Group Key: (date_trunc('month'::text, (g.graded_at AT TIME ZONE 'Europe/Istanbul'::text)))::date, co.course_code, co.title
    Batches: 1  Memory Usage: 32kB
    Buffers: shared hit=692
-   ->  Hash Join  (cost=64.93..2324.39 rows=32388 width=46) (actual time=0.807..84.031 rows=32618 loops=1)
+   ->  Hash Join  (cost=64.93..2324.44 rows=32391 width=46) (actual time=0.705..56.523 rows=32618 loops=1)
          Hash Cond: (e.course_id = co.course_id)
          Buffers: shared hit=692
-         ->  Hash Join  (cost=63.59..1971.11 rows=32388 width=28) (actual time=0.768..59.067 rows=32618 loops=1)
+         ->  Hash Join  (cost=63.59..1971.12 rows=32391 width=28) (actual time=0.659..41.655 rows=32618 loops=1)
                Hash Cond: (s.exam_id = e.exam_id)
                Buffers: shared hit=691
-               ->  Hash Join  (cost=61.65..1875.57 rows=32388 width=17) (actual time=0.728..49.953 rows=32618 loops=1)
+               ->  Hash Join  (cost=61.65..1875.58 rows=32391 width=17) (actual time=0.564..35.829 rows=32618 loops=1)
                      Hash Cond: (g.session_id = s.session_id)
                      Buffers: shared hit=690
-                     ->  Seq Scan on registration g  (cost=0.00..1728.66 rows=32388 width=17) (actual time=0.153..40.023 rows=32618 loops=1)
+                     ->  Seq Scan on registration g  (cost=0.00..1728.66 rows=32391 width=17) (actual time=0.183..29.596 rows=32618 loops=1)
                            Filter: ((status = 'GRADED'::text) AND ((date_trunc('month'::text, (graded_at AT TIME ZONE 'Europe/Istanbul'::text)))::date >= '2026-01-01'::date) AND ((date_trunc('month'::text, (graded_at AT TIME ZONE 'Europe/Istanbul'::text)))::date <= '2026-12-01'::date))
                            Rows Removed by Filter: 233
                            Buffers: shared hit=661
-                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.556..0.557 rows=1451 loops=1)
+                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.358..0.359 rows=1451 loops=1)
                            Buckets: 2048  Batches: 1  Memory Usage: 73kB
                            Buffers: shared hit=29
-                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.003..0.247 rows=1451 loops=1)
+                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.007..0.185 rows=1451 loops=1)
                                  Buffers: shared hit=29
                ->  Hash  (cost=1.42..1.42 rows=42 width=19) (actual time=0.022..0.022 rows=42 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 11kB
                      Buffers: shared hit=1
-                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.003..0.010 rows=42 loops=1)
+                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=19) (actual time=0.006..0.013 rows=42 loops=1)
                            Buffers: shared hit=1
-         ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.023..0.023 rows=15 loops=1)
+         ->  Hash  (cost=1.15..1.15 rows=15 width=30) (actual time=0.026..0.027 rows=15 loops=1)
                Buckets: 1024  Batches: 1  Memory Usage: 9kB
                Buffers: shared hit=1
-               ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.006..0.009 rows=15 loops=1)
+               ->  Seq Scan on course co  (cost=0.00..1.15 rows=15 width=30) (actual time=0.008..0.011 rows=15 loops=1)
                      Buffers: shared hit=1
  Planning:
    Buffers: shared hit=523
- Planning Time: 1.937 ms
- Execution Time: 107.941 ms
+ Planning Time: 2.087 ms
+ Execution Time: 71.149 ms
 (36 rows)
 
 ======================================================================
@@ -537,71 +537,85 @@ AFTER (with the index)
 ----------------------------------------------------------------------
                                                                                                    QUERY PLAN                                                                                                   
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
- Sort  (cost=3327.98..3328.43 rows=180 width=104) (actual time=100.677..100.689 rows=6 loops=1)
+ Sort  (cost=3321.04..3321.49 rows=180 width=104) (actual time=42.561..42.575 rows=6 loops=1)
    Sort Key: (to_char(date_trunc('month'::text, (g.graded_at AT TIME ZONE 'Europe/Istanbul'::text)), 'YYYY-MM'::text))
    Sort Method: quicksort  Memory: 25kB
-   Buffers: shared hit=909
-   ->  HashAggregate  (cost=3314.93..3321.23 rows=180 width=104) (actual time=100.618..100.639 rows=6 loops=1)
+   Buffers: shared hit=902
+   ->  HashAggregate  (cost=3308.00..3314.30 rows=180 width=104) (actual time=42.531..42.548 rows=6 loops=1)
          Group Key: to_char(date_trunc('month'::text, (g.graded_at AT TIME ZONE 'Europe/Istanbul'::text)), 'YYYY-MM'::text)
          Batches: 1  Memory Usage: 40kB
-         Buffers: shared hit=906
-         ->  Hash Join  (cost=1012.50..2752.19 rows=32157 width=48) (actual time=11.241..74.637 rows=32618 loops=1)
+         Buffers: shared hit=899
+         ->  Hash Join  (cost=1005.50..2745.22 rows=32159 width=48) (actual time=5.500..32.691 rows=32618 loops=1)
                Hash Cond: (s.exam_id = e.exam_id)
-               Buffers: shared hit=906
-               ->  Hash Join  (cost=1010.55..2416.13 rows=32157 width=17) (actual time=10.921..40.214 rows=32618 loops=1)
+               Buffers: shared hit=899
+               ->  Hash Join  (cost=1003.55..2409.14 rows=32159 width=17) (actual time=5.261..19.497 rows=32618 loops=1)
                      Hash Cond: (g.session_id = s.session_id)
-                     Buffers: shared hit=905
-                     ->  Hash Join  (cost=948.91..2269.82 rows=32157 width=17) (actual time=10.377..31.018 rows=32618 loops=1)
+                     Buffers: shared hit=898
+                     ->  Hash Join  (cost=941.91..2262.83 rows=32159 width=17) (actual time=4.994..15.478 rows=32618 loops=1)
                            Hash Cond: (g.registration_id = a.registration_id)
-                           Buffers: shared hit=876
-                           ->  Seq Scan on registration g  (cost=0.00..1235.89 rows=32387 width=21) (actual time=0.005..9.640 rows=32618 loops=1)
+                           Buffers: shared hit=869
+                           ->  Seq Scan on registration g  (cost=0.00..1235.89 rows=32389 width=21) (actual time=0.003..4.294 rows=32618 loops=1)
                                  Filter: ((graded_at >= '2025-12-31 21:00:00+00'::timestamp with time zone) AND (graded_at < '2026-12-31 21:00:00+00'::timestamp with time zone) AND (status = 'GRADED'::text))
                                  Rows Removed by Filter: 233
                                  Buffers: shared hit=661
-                           ->  Hash  (cost=541.18..541.18 rows=32618 width=4) (actual time=10.212..10.213 rows=32618 loops=1)
+                           ->  Hash  (cost=534.18..534.18 rows=32618 width=4) (actual time=4.845..4.846 rows=32618 loops=1)
                                  Buckets: 32768  Batches: 1  Memory Usage: 1403kB
-                                 Buffers: shared hit=215
-                                 ->  Seq Scan on attempt a  (cost=0.00..541.18 rows=32618 width=4) (actual time=0.005..4.353 rows=32618 loops=1)
-                                       Buffers: shared hit=215
-                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.529..0.530 rows=1451 loops=1)
+                                 Buffers: shared hit=208
+                                 ->  Seq Scan on attempt a  (cost=0.00..534.18 rows=32618 width=4) (actual time=0.006..2.029 rows=32618 loops=1)
+                                       Buffers: shared hit=208
+                     ->  Hash  (cost=43.51..43.51 rows=1451 width=8) (actual time=0.253..0.262 rows=1451 loops=1)
                            Buckets: 2048  Batches: 1  Memory Usage: 73kB
                            Buffers: shared hit=29
-                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.003..0.244 rows=1451 loops=1)
+                           ->  Seq Scan on exam_session s  (cost=0.00..43.51 rows=1451 width=8) (actual time=0.002..0.127 rows=1451 loops=1)
                                  Buffers: shared hit=29
-               ->  Hash  (cost=1.42..1.42 rows=42 width=15) (actual time=0.031..0.031 rows=42 loops=1)
+               ->  Hash  (cost=1.42..1.42 rows=42 width=15) (actual time=0.023..0.024 rows=42 loops=1)
                      Buckets: 1024  Batches: 1  Memory Usage: 10kB
                      Buffers: shared hit=1
-                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=15) (actual time=0.006..0.014 rows=42 loops=1)
+                     ->  Seq Scan on exam e  (cost=0.00..1.42 rows=42 width=15) (actual time=0.004..0.008 rows=42 loops=1)
                            Buffers: shared hit=1
  Planning:
-   Buffers: shared hit=417
- Planning Time: 1.681 ms
- Execution Time: 100.921 ms
+   Buffers: shared hit=416
+ Planning Time: 1.090 ms
+ Execution Time: 42.720 ms
 (40 rows)
 
 ======================================================================
 7. All queries of sql/10_queries.sql: execution time in ms without / with the indexes (median of 3 runs)
 ----------------------------------------------------------------------
 query       without         with
-Q1         5889.226     3937.668
-Q2         1543.793     1802.660
-Q3a          11.760        9.244
-Q3b          11.362       11.340
-Q4           95.710       93.434
-Q5           89.052       97.776
-Q6           58.710       18.976
-Q7            2.056        2.074
-Q8            0.457        0.310
-Q9            8.669        5.979
-Q10        1034.652     1066.759
-Q11           0.249        0.345
-Q12           8.101        0.635
-Q13           3.944        5.510
-Q14          33.660       46.497
-Q15a          7.637        7.129
-Q15b          9.696        6.515
-Q16           1.698        1.372
-Q17           0.371        0.549
-Q18         463.050      342.952
-Q19       63913.286      216.578
-Q20           1.143        1.744
+Q1         4052.079     2640.722
+Q2         1304.662     1419.898
+Q3a           6.166        6.249
+Q3b           6.332        6.835
+Q4           39.830       39.664
+Q5           56.158       50.102
+Q6           37.121       13.177
+Q7            1.484        1.566
+Q8            0.255        0.344
+Q9            3.487        3.563
+Q10         826.140      789.146
+Q11           0.212        0.223
+Q12           4.090        0.355
+Q13           2.737        2.749
+Q14          29.004       36.203
+Q15a          4.733        4.647
+Q15b          4.460        4.682
+Q16           0.783        0.818
+Q17           0.307        0.305
+Q18         229.721      232.361
+Q19       40385.416      103.718
+Q20           0.914        0.903
+======================================================================
+8. Index sizes (pg_relation_size); full_marker_idx: a full index on marking_pass (marker_id),
+   built and dropped in a rolled-back transaction, for comparison with the partial index
+----------------------------------------------------------------------
+             index             |  size   |  bytes  | entries_estimate 
+-------------------------------+---------+---------+------------------
+ exam_question_version_idx     | 32 kB   |   32768 |              428
+ full_marker_idx               | 2264 kB | 2318336 |           330209
+ marking_pass_marker_idx       | 336 kB  |  344064 |            42080
+ marking_pass_pkey             | 9384 kB | 9609216 |           330209
+ registration_graded_month_idx | 440 kB  |  450560 |            32851
+ registration_session_idx      | 1448 kB | 1482752 |            32851
+(6 rows)
+

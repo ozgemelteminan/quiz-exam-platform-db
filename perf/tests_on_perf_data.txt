@@ -1,0 +1,10 @@
+Test suites on the enlarged data - output of perf/run_perf.sh
+rows: answer 329998, registration 32851, exam_session 1451, student 2820
+PASS  room double bookings (overlapping sessions in one room): 0
+PASS  proctor double bookings (one instructor ASSIGNED to overlapping sessions): 0
+PASS  students without an e-mail address: 0
+PASS  tests/invariants.sql: 1 PASS lines, 0 FAIL/ERROR lines; last: PASS  invariants: all 28 implemented invariant checks passed (1451 sessions, 32851 registrations)
+PASS  tests/seed_checks.sql: 6 PASS lines, 0 FAIL/ERROR lines; last: PASS  audit negative test: a graded registration without its grade audit is reported
+PASS  tests/views_check.sql: 6 PASS lines, 0 FAIL/ERROR lines; last: PASS  v_active_questions: retiring through the view rejected (SQLSTATE 44000: new row violates check option for view "v_active_questions")
+PASS  sql/20_tests.sql: 160 PASS lines, 0 FAIL/ERROR lines; last: PASS  business-rule tests: all refused and accepted cases behaved as expected
+PASS  sql/21_security_tests.sql: 65 PASS lines, 0 FAIL/ERROR lines; last: PASS  security tests: every allowed action ran and every denied action was refused with the expected error

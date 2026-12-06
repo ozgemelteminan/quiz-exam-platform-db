@@ -8,10 +8,11 @@
 --
 -- Adds a consistent, deterministic history in which exam.answer (the large
 -- table of S2) grows by more than 300,000 rows:
---   2,600 students (numbers 2026101-2028700), each enrolled in 5 of the
---   15 courses; they sat every CLOSED 2026 exam of those courses in extra
---   sessions of 24 seats one and two days after the exam's main session
---   (one proctor each); every attempt has one answer per exam question,
+--   2,600 students (numbers 2026101-2028700, each with a unique e-mail
+--   address), each enrolled in 5 of the 15 courses; they sat every CLOSED
+--   2026 exam of those courses in extra sessions of 24 seats in the days
+--   after the exam's main session (one proctor each); every attempt has one
+--   answer per exam question,
 --   marked as the rules require (automatic passes for choice, numeric and
 --   blank answers; one lecturer pass for open-ended answers); grades = sum
 --   of the passes; seat ledger, proctors and the audit log of every pass and
@@ -22,8 +23,13 @@
 -- Like 06_seed.sql, the data is a finished history with its own timestamps,
 -- so the user triggers are switched off while it loads (foreign keys and
 -- CHECK constraints stay on) and switched on again at the end.
--- Session start minutes 01-37 (one per exam) keep (room, start) unique and
--- never meet the :00 / :30 starts of the sample data.
+-- Scheduling: each extra session gets the first free slot (08:30, 11:00,
+-- 13:30, 16:00, 18:30) from the day after the main session on, in a room with
+-- at least 24 seats that is not used at that time by any other session
+-- (sample data or extra; time ranges [start, start + duration) do not
+-- overlap), and a proctor who is not assigned to an overlapping session.
+-- perf/run_perf.sh checks afterwards that no room and no proctor is booked
+-- twice at the same time.
 -- =====================================================================
 
 \set ON_ERROR_STOP on
@@ -66,6 +72,12 @@ CREATE TEMP TABLE perf_student ON COMMIT DROP AS
 SELECT student_id, student_no::int - 2026100 AS n FROM student
 WHERE student_no ~ '^[0-9]+$' AND student_no::int BETWEEN 2026101 AND 2028700;
 
+-- one e-mail address each: name (Turkish letters in ASCII) + student number, so unique
+INSERT INTO student_email (email, student_id)
+SELECT lower(translate(st.first_name || '.' || st.last_name, 'ÇĞİÖŞÜçğıöşü', 'CGIOSUcgiosu'))
+       || '.' || st.student_no || '@pusula.example', st.student_id
+FROM student st JOIN perf_student ps USING (student_id);
+
 INSERT INTO enrolment (student_id, course_id, status, enrolled_at)
 SELECT ps.student_id, c.course_id, 'COMPLETED', '2026-01-05 10:00+03'
 FROM perf_student ps
@@ -85,31 +97,62 @@ SELECT e.exam_id, e.course_id, coalesce(e.fee, 0) AS fee, e.duration_minutes,
 FROM exam e
 WHERE e.status = 'CLOSED';
 
-CREATE TEMP TABLE perf_room ON COMMIT DROP AS
-SELECT room_id, row_number() OVER (ORDER BY room_id) - 1 AS ri FROM room;
+CREATE TEMP TABLE perf_session (
+  session_id int, exam_id int, starts_at timestamptz, finalized_at timestamptz, k int, r int
+) ON COMMIT DROP;
 
-CREATE TEMP TABLE perf_session_plan ON COMMIT DROP AS
-SELECT pe.exam_id, pe.r, k,
-       (SELECT room_id FROM perf_room WHERE ri = k % 12) AS room_id,
-       (date_trunc('day', pe.main_start AT TIME ZONE 'Europe/Istanbul')
-        + make_interval(days => 1 + k / 24)
-        + CASE WHEN (k / 12) % 2 = 0 THEN interval '9 hours' ELSE interval '14 hours' END
-        + make_interval(mins => (pe.r + CASE WHEN pe.r >= 30 THEN 1 ELSE 0 END)::int)
-       ) AT TIME ZONE 'Europe/Istanbul' AS starts_at
-FROM perf_exam pe
-CROSS JOIN LATERAL generate_series(0, (ceil(pe.students / 24.0) - 1)::int) k;
-
-INSERT INTO exam_session (exam_id, room_id, starts_at, capacity, free_seats, status, finalized_at)
-SELECT exam_id, room_id, starts_at, 24, 24, 'FINALIZED', starts_at + interval '3 days'
-FROM perf_session_plan;
-
-CREATE TEMP TABLE perf_session ON COMMIT DROP AS
-SELECT s.session_id, s.exam_id, s.starts_at, s.finalized_at, p.k, p.r
-FROM exam_session s JOIN perf_session_plan p USING (exam_id, room_id, starts_at);
-
-INSERT INTO proctor_assignment (session_id, instructor_id, role, assigned_at)
-SELECT ps.session_id, 1 + (ps.k + ps.r) % 30, 'CHIEF', ps.starts_at - interval '14 days'
-FROM perf_session ps;
+DO $$
+DECLARE
+  p     record;
+  d     int;
+  t     time;
+  rm    record;
+  cand  timestamptz;
+  dur   interval;
+  sid   int;
+  pr    int;
+BEGIN
+  FOR p IN SELECT pe.exam_id, pe.r, k, pe.main_start, pe.duration_minutes
+           FROM perf_exam pe
+           CROSS JOIN LATERAL generate_series(0, (ceil(pe.students / 24.0) - 1)::int) k
+           ORDER BY pe.r, k LOOP
+    dur := make_interval(mins => p.duration_minutes);
+    sid := NULL;
+    <<search>>
+    FOR d IN 1 .. 120 LOOP
+      FOREACH t IN ARRAY ARRAY['08:30', '11:00', '13:30', '16:00', '18:30']::time[] LOOP
+        cand := ((p.main_start AT TIME ZONE 'Europe/Istanbul')::date + d + t) AT TIME ZONE 'Europe/Istanbul';
+        FOR rm IN SELECT room_id FROM room WHERE seat_count >= 24 ORDER BY room_id LOOP
+          CONTINUE WHEN EXISTS (
+            SELECT 1 FROM exam_session s JOIN exam e USING (exam_id)
+            WHERE s.room_id = rm.room_id
+              AND tstzrange(s.starts_at, s.starts_at + make_interval(mins => e.duration_minutes))
+                  && tstzrange(cand, cand + dur));
+          -- a proctor without an overlapping assignment, starting at a different one per exam
+          SELECT i.instructor_id INTO pr FROM instructor i
+          WHERE NOT EXISTS (
+            SELECT 1 FROM proctor_assignment a JOIN exam_session s USING (session_id) JOIN exam e USING (exam_id)
+            WHERE a.instructor_id = i.instructor_id AND a.status = 'ASSIGNED'
+              AND tstzrange(s.starts_at, s.starts_at + make_interval(mins => e.duration_minutes))
+                  && tstzrange(cand, cand + dur))
+          ORDER BY (i.instructor_id + p.r + p.k) % 30, i.instructor_id
+          LIMIT 1;
+          CONTINUE WHEN pr IS NULL;
+          INSERT INTO exam_session (exam_id, room_id, starts_at, capacity, free_seats, status, finalized_at)
+          VALUES (p.exam_id, rm.room_id, cand, 24, 24, 'FINALIZED', cand + interval '3 days')
+          RETURNING session_id INTO sid;
+          INSERT INTO proctor_assignment (session_id, instructor_id, role, assigned_at)
+          VALUES (sid, pr, 'CHIEF', cand - interval '14 days');
+          INSERT INTO perf_session VALUES (sid, p.exam_id, cand, cand + interval '3 days', p.k, p.r);
+          EXIT search;
+        END LOOP;
+      END LOOP;
+    END LOOP;
+    IF sid IS NULL THEN
+      RAISE EXCEPTION 'no free room and proctor for exam % session %', p.exam_id, p.k;
+    END IF;
+  END LOOP;
+END $$;
 
 INSERT INTO seat_movement (session_id, movement_type, delta, created_at)
 SELECT session_id, 'OPEN', 24, starts_at - interval '30 days' FROM perf_session;
