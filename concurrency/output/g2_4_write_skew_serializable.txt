@@ -1,0 +1,36 @@
+# G2.4 write skew under SERIALIZABLE: one transaction is aborted
+# session A: concurrency/g2_4_serializable_session_a.sql
+# session B: concurrency/g2_4_serializable_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.04  | A | BEGIN ISOLATION LEVEL SERIALIZABLE;
+    0.04  | A | BEGIN
+    0.04  | A | SELECT count(*) AS others FROM g2.proctor_assignment
+    0.04  | A | WHERE session_id = 7 AND status = 'ASSIGNED' AND instructor_id <> 4 
+    0.04  | A | [A] other assigned proctors: 1
+    0.54  | B | BEGIN ISOLATION LEVEL SERIALIZABLE;
+    0.54  | B | BEGIN
+    0.54  | B | SELECT count(*) AS others FROM g2.proctor_assignment
+    0.54  | B | WHERE session_id = 7 AND status = 'ASSIGNED' AND instructor_id <> 5 
+    0.55  | B | [B] other assigned proctors: 1
+    1.54  | A | SELECT 1 >= 1 AS may_withdraw 
+    1.55  | A | UPDATE g2.proctor_assignment SET status = 'WITHDRAWN' WHERE session_id = 7 AND instructor_id = 4;
+    1.55  | A | UPDATE 1
+    1.55  | A | COMMIT;
+    1.55  | A | COMMIT
+    2.05  | B | SELECT 1 >= 1 AS may_withdraw 
+    2.05  | B | UPDATE g2.proctor_assignment SET status = 'WITHDRAWN' WHERE session_id = 7 AND instructor_id = 5;
+    2.05  | B | psql:concurrency/g2_4_session_b.sql:12: ERROR:  could not serialize access due to read/write dependencies among transactions
+    2.05  | B | DETAIL:  Reason code: Canceled on identification as a pivot, during write.
+    2.05  | B | HINT:  The transaction might succeed if retried.
+    2.05  | B | COMMIT;
+    2.05  | B | ROLLBACK
+    2.05  | B | SELECT count(*) FILTER (WHERE status = 'ASSIGNED') AS assigned_proctors_left FROM g2.proctor_assignment WHERE session_id = 7;
+    2.05  | B |  assigned_proctors_left 
+    2.05  | B | ------------------------
+    2.05  | B |                       1
+    2.05  | B | (1 row)
+    2.05  | B | 
+# expected errors: could not serialize access due to read/write dependencies among transactions
+# final-state check: SELECT (SELECT count(*) FROM g2.proctor_assignment WHERE session_id = 7 AND status = 'ASSIGNED') = 1
+# expected transaction ends: A COMMIT, B ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

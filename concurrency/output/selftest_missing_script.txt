@@ -1,0 +1,19 @@
+# SELF-TEST: session B's script does not exist
+# session A: concurrency/g2_1_session_a.sql
+# session B: concurrency/g2_1_no_such_script.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN ISOLATION LEVEL READ COMMITTED;
+    0.03  | A | BEGIN
+    0.03  | A | SELECT free_seats FROM g2.exam_session WHERE session_id = 7 
+    0.03  | A | [A] read free_seats = 1
+    0.04  | B | psql: error: concurrency/g2_1_no_such_script.sql: No such file or directory
+    2.04  | A | INSERT INTO g2.registration (student_id, session_id) VALUES (201, 7);
+    2.04  | A | INSERT 0 1
+    2.04  | A | UPDATE g2.exam_session SET free_seats = 1 - 1 WHERE session_id = 7;
+    2.04  | A | UPDATE 1
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+# expected errors: none
+# final-state check: SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) = 0 AND (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) = 2
+# expected transaction ends: A COMMIT, B COMMIT
+# result: FAIL - session B exited with 1;unexpected error in session B psql: error: concurrency/g2_1_no_such_script.sql: No such file or directory;session B: 0 BEGIN but 0 COMMIT/ROLLBACK (a transaction did not end);session B: last transaction ended with 'nothing', expected COMMIT;final-state check is not true (f): SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) = 0 AND (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) = 2

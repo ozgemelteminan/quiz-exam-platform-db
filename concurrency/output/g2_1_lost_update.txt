@@ -1,0 +1,35 @@
+# G2.1 lost update under READ COMMITTED (naive read-modify-write)
+# session A: concurrency/g2_1_session_a.sql
+# session B: concurrency/g2_1_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN ISOLATION LEVEL READ COMMITTED;
+    0.03  | A | BEGIN
+    0.03  | A | SELECT free_seats FROM g2.exam_session WHERE session_id = 7 
+    0.03  | A | [A] read free_seats = 1
+    0.54  | B | BEGIN ISOLATION LEVEL READ COMMITTED;
+    0.54  | B | BEGIN
+    0.54  | B | SELECT free_seats FROM g2.exam_session WHERE session_id = 7 
+    0.54  | B | [B] read free_seats = 1
+    2.04  | A | INSERT INTO g2.registration (student_id, session_id) VALUES (201, 7);
+    2.04  | A | INSERT 0 1
+    2.04  | A | UPDATE g2.exam_session SET free_seats = 1 - 1 WHERE session_id = 7;
+    2.04  | A | UPDATE 1
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+    3.05  | B | INSERT INTO g2.registration (student_id, session_id) VALUES (202, 7);
+    3.05  | B | INSERT 0 1
+    3.05  | B | UPDATE g2.exam_session SET free_seats = 1 - 1 WHERE session_id = 7;
+    3.05  | B | UPDATE 1
+    3.05  | B | COMMIT;
+    3.05  | B | COMMIT
+    3.05  | B | SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) AS free_seats,
+    3.05  | B |        (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) AS students_of_a_and_b_registered;
+    3.05  | B |  free_seats | students_of_a_and_b_registered 
+    3.05  | B | ------------+--------------------------------
+    3.05  | B |           0 |                              2
+    3.05  | B | (1 row)
+    3.05  | B | 
+# expected errors: none
+# final-state check: SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) = 0 AND (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) = 2
+# expected transaction ends: A COMMIT, B COMMIT
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

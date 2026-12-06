@@ -1,0 +1,33 @@
+# G2.1 fix 2: one atomic UPDATE ... WHERE free_seats > 0
+# session A: concurrency/g2_1_atomic_session_a.sql
+# session B: concurrency/g2_1_atomic_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | WITH seat AS (UPDATE g2.exam_session SET free_seats = free_seats - 1
+    0.03  | A |               WHERE session_id = 7 AND free_seats > 0 RETURNING free_seats)
+    0.03  | A | SELECT count(*) = 1 AS got_seat FROM seat 
+    0.03  | A | [A] got a seat: t
+    0.03  | A | INSERT INTO g2.registration (student_id, session_id) VALUES (201, 7);
+    0.03  | A | INSERT 0 1
+    0.53  | B | BEGIN;
+    0.53  | B | BEGIN
+    0.53  | B | WITH seat AS (UPDATE g2.exam_session SET free_seats = free_seats - 1
+    0.53  | B |               WHERE session_id = 7 AND free_seats > 0 RETURNING free_seats)
+    0.53  | B | SELECT count(*) = 1 AS got_seat FROM seat 
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+    2.04  | B | [B] got a seat: f
+    2.04  | B | COMMIT;
+    2.04  | B | COMMIT
+    2.04  | B | SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) AS free_seats,
+    2.04  | B |        (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) AS students_of_a_and_b_registered;
+    2.04  | B |  free_seats | students_of_a_and_b_registered 
+    2.04  | B | ------------+--------------------------------
+    2.04  | B |           0 |                              1
+    2.04  | B | (1 row)
+    2.04  | B | 
+# expected errors: none
+# final-state check: SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) = 0 AND (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) = 1
+# expected transaction ends: A COMMIT, B COMMIT
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

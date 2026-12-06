@@ -1,0 +1,30 @@
+# G2.4 on the real schema: trg_proctor_withdraw (lock the session, then count)
+# session A: concurrency/g2_4_real_session_a.sql
+# session B: concurrency/g2_4_real_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.04  | A | BEGIN
+    0.04  | A | UPDATE exam.proctor_assignment SET status = 'WITHDRAWN', withdrawn_at = now()
+    0.04  | A | WHERE session_id = 132 AND instructor_id = 4;
+    0.04  | A | UPDATE 1
+    0.54  | B | BEGIN;
+    0.54  | B | BEGIN
+    0.54  | B | UPDATE exam.proctor_assignment SET status = 'WITHDRAWN', withdrawn_at = now()
+    0.54  | B | WHERE session_id = 132 AND instructor_id = 5;
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+    2.04  | B | psql:concurrency/g2_4_real_session_b.sql:9: ERROR:  session 132 in room KDK-C301 needs 1 assigned proctor(s); without instructor 5 only 0 would remain (BR5)
+    2.04  | B | CONTEXT:  PL/pgSQL function trg_proctor_withdraw() line 31 at RAISE
+    2.04  | B | ROLLBACK;
+    2.05  | B | ROLLBACK
+    2.05  | B | SELECT instructor_id, status FROM exam.proctor_assignment WHERE session_id = 132 ORDER BY instructor_id;
+    2.05  | B |  instructor_id |  status   
+    2.05  | B | ---------------+-----------
+    2.05  | B |              4 | WITHDRAWN
+    2.05  | B |              5 | ASSIGNED
+    2.05  | B | (2 rows)
+    2.05  | B | 
+# expected errors: needs 1 assigned proctor(s); without instructor 5 only 0 would remain (BR5)
+# final-state check: SELECT array_agg(status ORDER BY instructor_id) = '{WITHDRAWN,ASSIGNED}' FROM exam.proctor_assignment WHERE session_id = 132
+# expected transaction ends: A COMMIT, B ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

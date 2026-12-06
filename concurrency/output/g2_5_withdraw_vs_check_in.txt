@@ -1,0 +1,32 @@
+# G2.5 proctor withdrawn while checking a student in (check after the lock)
+# session A: concurrency/g2_5_session_a.sql
+# session B: concurrency/g2_5_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.04  | A | BEGIN;
+    0.04  | A | BEGIN
+    0.04  | A | UPDATE exam.proctor_assignment SET status = 'WITHDRAWN', withdrawn_at = now()
+    0.04  | A | WHERE session_id = 133 AND instructor_id = 3;
+    0.04  | A | UPDATE 1
+    0.54  | B | SET
+    0.54  | B | SELECT session_user;
+    0.54  | B |  session_user 
+    0.54  | B | --------------
+    0.54  | B |  elif.sahin
+    0.54  | B | (1 row)
+    0.54  | B | 
+    0.54  | B | BEGIN;
+    0.54  | B | BEGIN
+    0.54  | B | CALL exam.check_in(1674);
+    2.04  | A | COMMIT;
+    2.05  | A | COMMIT
+    2.05  | B | psql:concurrency/g2_5_session_b.sql:11: ERROR:  login elif.sahin is not an ASSIGNED proctor of session KDK-C301 2028-01-11 16:30: it cannot check students in
+    2.05  | B | CONTEXT:  PL/pgSQL function caller_must_proctor(integer,text) line 6 at RAISE
+    2.05  | B | SQL statement "SELECT caller_must_proctor(v_session_id, 'check students in')"
+    2.05  | B | PL/pgSQL function check_in(integer) line 16 at PERFORM
+    2.05  | B | ROLLBACK;
+    2.05  | B | ROLLBACK
+# expected errors: login elif.sahin is not an ASSIGNED proctor of session
+# final-state check: SELECT (SELECT status FROM exam.registration WHERE registration_id = 1674) = 'REGISTERED'
+        AND (SELECT status FROM exam.proctor_assignment WHERE session_id = 133 AND instructor_id = 3) = 'WITHDRAWN'
+# expected transaction ends: A COMMIT, B ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

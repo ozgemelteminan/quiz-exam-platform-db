@@ -1,0 +1,29 @@
+# G2.1 on the real schema: register_for_session (lock, then check)
+# session A: concurrency/g2_1_real_session_a.sql
+# session B: concurrency/g2_1_real_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | CALL exam.register_for_session(18, 131);
+    0.04  | A | psql:concurrency/g2_1_real_session_a.sql:8: NOTICE:  student 18 registered for session KDK-C301 2028-01-11 09:30 (exam HRM101-FIN-2027): registration 1675
+    0.04  | A | CALL
+    0.54  | B | BEGIN;
+    0.54  | B | BEGIN
+    0.54  | B | CALL exam.register_for_session(19, 131);
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+    2.05  | B | psql:concurrency/g2_1_real_session_b.sql:9: ERROR:  session KDK-C301 2028-01-11 09:30 is full: capacity 2, free seats 0 (BR1)
+    2.05  | B | CONTEXT:  PL/pgSQL function register_for_session(integer,integer) line 50 at RAISE
+    2.05  | B | ROLLBACK;
+    2.05  | B | ROLLBACK
+    2.05  | B | SELECT o.capacity, o.free_seats, o.ledger_balance, o.registered
+    2.05  | B | FROM exam.v_session_occupancy o WHERE o.session_id = 131;
+    2.05  | B |  capacity | free_seats | ledger_balance | registered 
+    2.05  | B | ----------+------------+----------------+------------
+    2.05  | B |         2 |          0 |              0 |          2
+    2.05  | B | (1 row)
+    2.05  | B | 
+# expected errors: is full: capacity 2, free seats 0 (BR1)
+# final-state check: SELECT free_seats = 0 AND ledger_balance = 0 AND registered = 2 FROM exam.v_session_occupancy WHERE session_id = 131
+# expected transaction ends: A COMMIT, B ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

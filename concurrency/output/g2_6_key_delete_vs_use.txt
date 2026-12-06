@@ -1,0 +1,23 @@
+# G2.6 answer key deleted while its version is added to an exam
+# session A: concurrency/g2_6_session_a.sql
+# session B: concurrency/g2_6_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | INSERT INTO exam.exam_question (exam_id, position, question_id, version_no)
+    0.03  | A | SELECT 41, max(position) + 1, 281, 1 FROM exam.exam_question WHERE exam_id = 41;
+    0.04  | A | INSERT 0 1
+    0.54  | B | BEGIN;
+    0.54  | B | BEGIN
+    0.54  | B | DELETE FROM exam.answer_key WHERE question_id = 281 AND version_no = 1;
+    2.04  | A | COMMIT;
+    2.04  | A | COMMIT
+    2.04  | B | psql:concurrency/g2_6_session_b.sql:9: ERROR:  the key of question G2-TF-01 version 1 is used by exam FIN201-RET-2027: it can be corrected, not deleted (A5, A18)
+    2.04  | B | CONTEXT:  PL/pgSQL function trg_answer_key_in_use() line 14 at RAISE
+    2.04  | B | ROLLBACK;
+    2.04  | B | ROLLBACK
+# expected errors: is used by exam FIN201-RET-2027: it can be corrected, not deleted
+# final-state check: SELECT EXISTS (SELECT 1 FROM exam.answer_key WHERE question_id = 281)
+        AND EXISTS (SELECT 1 FROM exam.exam_question WHERE question_id = 281)
+# expected transaction ends: A COMMIT, B ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

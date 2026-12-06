@@ -1,0 +1,34 @@
+# G2.1 fix 1: SELECT ... FOR UPDATE
+# session A: concurrency/g2_1_for_update_session_a.sql
+# session B: concurrency/g2_1_for_update_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | SELECT free_seats FROM g2.exam_session WHERE session_id = 7 FOR UPDATE 
+    0.03  | A | [A] read free_seats = 1 (row locked)
+    0.53  | B | BEGIN;
+    0.53  | B | BEGIN
+    0.53  | B | SELECT free_seats FROM g2.exam_session WHERE session_id = 7 FOR UPDATE 
+    2.03  | A | SELECT 1 > 0 AS seat_left 
+    2.03  | A | INSERT INTO g2.registration (student_id, session_id) VALUES (201, 7);
+    2.03  | A | INSERT 0 1
+    2.03  | A | UPDATE g2.exam_session SET free_seats = 1 - 1 WHERE session_id = 7;
+    2.03  | A | UPDATE 1
+    2.03  | A | COMMIT;
+    2.04  | A | COMMIT
+    2.04  | B | [B] read free_seats = 0 (after waiting for A)
+    2.04  | B | SELECT 0 > 0 AS seat_left 
+    2.04  | B | [B] no seat left: no registration
+    2.04  | B | COMMIT;
+    2.04  | B | COMMIT
+    2.04  | B | SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) AS free_seats,
+    2.04  | B |        (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) AS students_of_a_and_b_registered;
+    2.04  | B |  free_seats | students_of_a_and_b_registered 
+    2.04  | B | ------------+--------------------------------
+    2.04  | B |           0 |                              1
+    2.04  | B | (1 row)
+    2.04  | B | 
+# expected errors: none
+# final-state check: SELECT (SELECT free_seats FROM g2.exam_session WHERE session_id = 7) = 0 AND (SELECT count(*) FROM g2.registration WHERE session_id = 7 AND student_id IN (201, 202)) = 1
+# expected transaction ends: A COMMIT, B COMMIT
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

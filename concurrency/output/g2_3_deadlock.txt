@@ -1,0 +1,46 @@
+# G2.3 deadlock: two moves between sessions 7 and 8 in opposite order
+# session A: concurrency/g2_3_session_a.sql
+# session B: concurrency/g2_3_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | UPDATE g2.exam_session SET free_seats = free_seats - 1 WHERE session_id = 8;
+    0.03  | A | UPDATE 1
+    0.34  | B | BEGIN;
+    0.34  | B | BEGIN
+    0.34  | B | UPDATE g2.exam_session SET free_seats = free_seats - 1 WHERE session_id = 7;
+    0.34  | B | UPDATE 1
+    1.04  | A | UPDATE g2.exam_session SET free_seats = free_seats + 1 WHERE session_id = 7;
+    1.35  | B | UPDATE g2.exam_session SET free_seats = free_seats + 1 WHERE session_id = 8;
+    2.04  | A | psql:concurrency/g2_3_session_a.sql:7: ERROR:  deadlock detected
+    2.04  | A | DETAIL:  Process 515 waits for ShareLock on transaction 292349; blocked by process 518.
+    2.04  | A | Process 518 waits for ShareLock on transaction 292348; blocked by process 515.
+    2.04  | A | HINT:  See server log for query details.
+    2.04  | A | CONTEXT:  while updating tuple (0,16) in relation "exam_session"
+    2.04  | A | UPDATE g2.registration SET session_id = 8 WHERE student_id = 101;
+    2.04  | A | psql:concurrency/g2_3_session_a.sql:8: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+    2.04  | A | COMMIT;
+    2.04  | B | UPDATE 1
+    2.04  | B | UPDATE g2.registration SET session_id = 7 WHERE student_id = 102;
+    2.04  | B | UPDATE 1
+    2.04  | B | COMMIT;
+    2.04  | B | COMMIT
+    2.04  | B | SELECT session_id, free_seats FROM g2.exam_session ORDER BY session_id;
+    2.04  | B |  session_id | free_seats 
+    2.04  | B | ------------+------------
+    2.04  | B |           7 |          0
+    2.04  | B |           8 |          3
+    2.04  | B | (2 rows)
+    2.04  | B | 
+    2.04  | B | SELECT student_id, session_id FROM g2.registration ORDER BY student_id;
+    2.04  | B |  student_id | session_id 
+    2.04  | B | ------------+------------
+    2.04  | B |         101 |          7
+    2.04  | B |         102 |          7
+    2.04  | B | (2 rows)
+    2.04  | B | 
+    2.04  | A | ROLLBACK
+# expected errors: deadlock detected|current transaction is aborted
+# final-state check: SELECT (SELECT sum(free_seats) FROM g2.exam_session) = 3 AND (((SELECT session_id FROM g2.registration WHERE student_id = 101) = 8) <> ((SELECT session_id FROM g2.registration WHERE student_id = 102) = 7))
+# expected transaction ends: A COMMIT|ROLLBACK, B COMMIT|ROLLBACK
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

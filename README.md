@@ -20,7 +20,7 @@ appeals, finalization and auditing.
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
 | M2 (tag `m2`) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Tagged: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
-| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations), security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`), performance (`sql/07_indexes.sql`, `perf/`, `docs/performance.md`). Next: the four G2 concurrency experiments, plus two-session demonstrations of the proctor-withdrawal and answer-key-delete races closed in Part I; then the report and the video |
+| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations), security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`), performance (`sql/07_indexes.sql`, `perf/`, `docs/performance.md`), concurrency (`concurrency/`, `docs/concurrency.md`). Next: `docs/ER.pdf`, `docs/REPORT.pdf`, the video |
 
 ## Where to find each part (M1)
 
@@ -172,18 +172,42 @@ The performance data is not part of the build (the build stays at about 3 second
 database:
 
 ```bash
-perf/run_perf.sh cmpe351_dev    # about 8 minutes; writes perf/explain_output.txt
+perf/run_perf.sh cmpe351_dev    # about 9 minutes; writes perf/explain_output.txt and perf/tests_on_perf_data.txt
 ```
 
 It loads `perf/generate_perf_data.sql` (+315,436 answers, 330k in total; refuses to load twice),
-runs `tests/invariants.sql` on the enlarged data, records `EXPLAIN (ANALYZE, BUFFERS)` before and
-after each index of `sql/07_indexes.sql`, and times all 22 query blocks without and with the indexes
-(median of three runs). Results and explanations: `docs/performance.md`. The largest gain: Q19 from
-about 58 s to 0.2 s with the foreign-key index on `registration (session_id, registration_id)`.
+checks that no room or proctor is booked twice at the same time and that every student has an
+e-mail address, records `EXPLAIN (ANALYZE, BUFFERS)` before and after each index of
+`sql/07_indexes.sql`, times all 22 query blocks without and with the indexes (median of three runs),
+records the index sizes, and finally runs the test suites on the enlarged data. It stops with a
+nonzero exit code if anything fails. Results and explanations: `docs/performance.md`. The largest
+gain: Q19 from about 41 s to 0.1 s with the foreign-key index on
+`registration (session_id, registration_id)`.
 After `run_perf.sh` the database holds the performance data. `tests/invariants.sql`,
 `tests/seed_checks.sql`, `sql/20_tests.sql` and `sql/21_security_tests.sql` pass on it as well; only
 the documented row counts of `sql/10_queries.sql` (`tests/query_counts.sh`) refer to the build's
 sample data, so rebuild before checking them.
+
+## Concurrency (Part G)
+
+```bash
+concurrency/run_g2.sh cmpe351_dev             # about 40 s; rebuilds the database before and after
+concurrency/run_g2.sh --selftest cmpe351_dev  # shows that broken experiments are reported as FAIL
+```
+
+Use a dedicated test database: the run rebuilds it (a preflight stops before any change if a schema
+`g2` exists that the project did not create). Each experiment runs as two psql sessions at the same
+time; the merged timeline with the real output goes to `concurrency/output/<experiment>.txt`. The
+steps are ordered by short sleeps, which is not strictly deterministic, so the runner checks every
+experiment (both sessions exit with 0, exactly the expected errors, every transaction ends with the
+expected COMMIT or ROLLBACK, the expected final state) and exits with 1 if one fails. Experiments 1–4 of the brief (lost update and its two
+fixes, REPEATABLE READ, deadlock and its fix, write skew under READ COMMITTED, REPEATABLE READ and
+SERIALIZABLE) run on a sandbox schema `g2` without triggers, because on schema `exam` the triggers
+prevent the anomalies; the lost update and the write skew also run on the real schema, to show how
+the project's lock-then-check protocol handles them. G2.5 and G2.6 show the two races closed in Part I (a proctor
+withdrawn during a check-in, an answer key deleted while its version is added to an exam).
+Explanations and timelines: `docs/concurrency.md`. G1 (atomic procedures) is part of
+`sql/20_tests.sql`.
 
 ## Views and queries
 
@@ -216,6 +240,7 @@ docs/
   b2_output.txt        recorded output of the B2 check
   privileges.md        Final Part I: privilege matrix (role x table/view/routine)
   performance.md       Final Part F: performance data, indexes, EXPLAIN before/after
+  concurrency.md       Final Part G: G1 atomicity and the G2 experiments with timelines
   img/                 PNG exports of all diagrams
   diagrams/            Mermaid sources of the PNGs, mermaid_config.json, make_er_views.py
 sql/
@@ -246,6 +271,12 @@ perf/
   generate_perf_data.sql  Part F: +315,436 answers of a consistent 2026 history (not in build.sh)
   run_perf.sh             loads it, checks the invariants, EXPLAIN before/after, times all queries
   explain_output.txt      output of the last run_perf.sh (real EXPLAIN ANALYZE, BUFFERS)
+  tests_on_perf_data.txt  data checks and test suites on the enlarged data (last run_perf.sh)
+concurrency/
+  run_g2.sh               runs and checks every experiment with two psql sessions (--selftest); rebuilds the test database
+  g2_setup.sql, g2_reset.sql   sandbox schema g2 and fixtures in schema exam
+  g2_<n>_..._session_a.sql / _session_b.sql   the two sessions of each experiment
+  output/                 real timelines of the last run (t | session | statement or output)
 ```
 
 ## Running the B2 lossless-join check

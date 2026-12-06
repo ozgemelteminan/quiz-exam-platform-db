@@ -1,0 +1,25 @@
+# G2.7 A21: the procedures run only under READ COMMITTED
+# session A: concurrency/g2_7_session_a.sql
+# session B: concurrency/g2_7_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN ISOLATION LEVEL REPEATABLE READ;
+    0.03  | A | BEGIN
+    0.03  | A | CALL exam.register_for_session(19, 133);
+    0.03  | A | psql:concurrency/g2_7_session_a.sql:9: ERROR:  register_for_session must run at READ COMMITTED, not REPEATABLE READ (A21)
+    0.03  | A | HINT:  The lock-then-check protocol (requirements.md §4.1) needs a new snapshot for every statement.
+    0.03  | A | CONTEXT:  PL/pgSQL function require_read_committed(text) line 4 at RAISE
+    0.03  | A | SQL statement "SELECT require_read_committed('register_for_session')"
+    0.03  | A | PL/pgSQL function register_for_session(integer,integer) line 8 at PERFORM
+    0.03  | A | ROLLBACK;
+    0.03  | A | ROLLBACK
+    0.54  | B | BEGIN ISOLATION LEVEL READ COMMITTED;
+    0.54  | B | BEGIN
+    0.54  | B | CALL exam.register_for_session(19, 133);
+    0.55  | B | psql:concurrency/g2_7_session_b.sql:8: NOTICE:  student 19 registered for session KDK-C301 2028-01-11 16:30 (exam HRM101-FIN-2027): registration 1676
+    0.55  | B | CALL
+    0.55  | B | COMMIT;
+    0.55  | B | COMMIT
+# expected errors: register_for_session must run at READ COMMITTED, not REPEATABLE READ (A21)
+# final-state check: SELECT EXISTS (SELECT 1 FROM exam.registration WHERE student_id = 19 AND session_id = 133 AND status = 'REGISTERED')
+# expected transaction ends: A ROLLBACK, B COMMIT
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)

@@ -1,0 +1,56 @@
+# G2.3 fix: lock both session rows in ascending order first
+# session A: concurrency/g2_3_ordered_session_a.sql
+# session B: concurrency/g2_3_ordered_session_b.sql
+#  t (s)  | S | output (statements are echoed, results follow)
+    0.03  | A | BEGIN;
+    0.03  | A | BEGIN
+    0.03  | A | SELECT session_id FROM g2.exam_session WHERE session_id IN (7, 8) ORDER BY session_id FOR UPDATE;
+    0.04  | A |  session_id 
+    0.04  | A | ------------
+    0.04  | A |           7
+    0.04  | A |           8
+    0.04  | A | (2 rows)
+    0.04  | A | 
+    0.04  | A | UPDATE g2.exam_session SET free_seats = free_seats - 1 WHERE session_id = 8;
+    0.04  | A | UPDATE 1
+    0.34  | B | BEGIN;
+    0.34  | B | BEGIN
+    0.34  | B | SELECT session_id FROM g2.exam_session WHERE session_id IN (7, 8) ORDER BY session_id FOR UPDATE;
+    1.04  | A | UPDATE g2.exam_session SET free_seats = free_seats + 1 WHERE session_id = 7;
+    1.04  | A | UPDATE 1
+    1.04  | A | UPDATE g2.registration SET session_id = 8 WHERE student_id = 101;
+    1.04  | A | UPDATE 1
+    1.04  | A | COMMIT;
+    1.04  | A | COMMIT
+    1.04  | B |  session_id 
+    1.04  | B | ------------
+    1.04  | B |           7
+    1.04  | B |           8
+    1.04  | B | (2 rows)
+    1.04  | B | 
+    1.04  | B | UPDATE g2.exam_session SET free_seats = free_seats - 1 WHERE session_id = 7;
+    1.04  | B | UPDATE 1
+    2.04  | B | UPDATE g2.exam_session SET free_seats = free_seats + 1 WHERE session_id = 8;
+    2.05  | B | UPDATE 1
+    2.05  | B | UPDATE g2.registration SET session_id = 7 WHERE student_id = 102;
+    2.05  | B | UPDATE 1
+    2.05  | B | COMMIT;
+    2.05  | B | COMMIT
+    2.05  | B | SELECT session_id, free_seats FROM g2.exam_session ORDER BY session_id;
+    2.05  | B |  session_id | free_seats 
+    2.05  | B | ------------+------------
+    2.05  | B |           7 |          1
+    2.05  | B |           8 |          2
+    2.05  | B | (2 rows)
+    2.05  | B | 
+    2.05  | B | SELECT student_id, session_id FROM g2.registration ORDER BY student_id;
+    2.05  | B |  student_id | session_id 
+    2.05  | B | ------------+------------
+    2.05  | B |         101 |          8
+    2.05  | B |         102 |          7
+    2.05  | B | (2 rows)
+    2.05  | B | 
+# expected errors: none
+# final-state check: SELECT (SELECT session_id FROM g2.registration WHERE student_id = 101) = 8 AND (SELECT session_id FROM g2.registration WHERE student_id = 102) = 7 AND (SELECT array_agg(free_seats ORDER BY session_id) FROM g2.exam_session) = '{1,2}'
+# expected transaction ends: A COMMIT, B COMMIT
+# result: PASS (both sessions exited with 0, errors, transaction ends and final state as expected)
