@@ -5,6 +5,9 @@ Scenario: S2 — Quiz & Exam Platform
 - **Scenario:** S2 — Quiz & Exam Platform (Pusula Academy)
 - **PostgreSQL schema:** `exam`
 - **Student:** Özge Meltem İnan (123200086)
+- **Final deliverables:** report [`docs/REPORT.pdf`](docs/REPORT.pdf), ER diagram
+  [`docs/ER.pdf`](docs/ER.pdf), demo video:
+  <https://drive.google.com/file/d/1cg31LUXyovtJcLcgo_Gv0w4R5uTN3SPm/view?usp=sharing>
 
 Pusula Academy is a private vocational academy with three campuses (İstanbul-Kadıköy,
 Ankara-Çankaya, İzmir-Bornova). This repository contains the database design and the
@@ -20,7 +23,7 @@ appeals, finalization and auditing.
 |---|---|---|
 | M1 (tag `m1`) | Part A — requirements and ER model; Part B — relational schema and normalization | Submitted |
 | M2 (tag `m2`) | Schema with all constraints, sample data, `build.sh`, queries 1–20, views | Tagged: schema with all declarative constraints and a domain, `00_reset.sql`, `build.sh`, sample data for 2026 with its generator, the five views and the updatable view, queries 1–20 with checked row counts |
-| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | In progress. Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations), security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`), performance (`sql/07_indexes.sql`, `perf/`, `docs/performance.md`), concurrency (`concurrency/`, `docs/concurrency.md`). Next: `docs/ER.pdf`, `docs/REPORT.pdf`, the video |
+| Final (tag `v1.0`, due 27 Dec 2026) | Functions, procedures, triggers, roles, indexes and EXPLAIN, concurrency experiments, report, video | Done: business logic (`sql/02_functions.sql`, `sql/03_triggers.sql`, `sql/20_tests.sql` with the G1 atomicity demonstrations), security (`sql/05_security.sql`, `sql/21_security_tests.sql`, `tests/login_demo.sh`, `docs/privileges.md`), performance (`sql/07_indexes.sql`, `perf/`, `docs/performance.md`), concurrency (`concurrency/`, `docs/concurrency.md`), report (`docs/REPORT.pdf`), ER diagram (`docs/ER.pdf`), [demo video](https://drive.google.com/file/d/1cg31LUXyovtJcLcgo_Gv0w4R5uTN3SPm/view?usp=sharing) |
 
 ## Where to find each part (M1)
 
@@ -233,7 +236,12 @@ build.sh               builds everything in an empty database and runs the tests
 scripts/
   generate_seed.py     deterministic generator of sql/06_seed.sql (--check: is the file up to date?)
   seed_content.py      names, courses, topics and question texts used by the generator
+  make_er_pdf.py       builds docs/ER.pdf from the PNGs in docs/img
+  make_report_pdf.py   builds docs/REPORT.pdf from docs/report/REPORT.md (pandoc + headless Chrome)
 docs/
+  REPORT.pdf           Final report (13 pages)
+  ER.pdf               ER model: overview, complete diagram, areas, specialization, relational schema
+  report/              source of REPORT.pdf (REPORT.md, report.css)
   requirements.md      Part A1–A2
   er_model.md          Part A3–A4
   normalization.md     Part B1–B4
