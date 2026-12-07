@@ -1,0 +1,30 @@
+B2 negative controls - 2026-12-07 11:39 +03 - PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+=====================================================================
+case: unchanged_check
+psql exit code: 0 (expected 0)
+messages:
+  NOTICE:  B2 lossless check: all assertions passed
+result: PASS
+=====================================================================
+case: source_value_changed
+change: UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';
+psql exit code: 3 (expected 3)
+messages:
+  ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
+result: PASS
+=====================================================================
+case: decomposed_value_changed
+change: UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';
+psql exit code: 3 (expected 3)
+messages:
+  ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
+result: PASS
+=====================================================================
+case: decomposed_row_deleted
+change: DELETE FROM b_room WHERE room_code = 'KDK-A101';
+psql exit code: 3 (expected 3)
+messages:
+  ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
+result: PASS
+=====================================================================
+b2 negative check: PASS (the unchanged check passes; each single change is caught)

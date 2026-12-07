@@ -34,7 +34,7 @@ appeals, finalization and auditing.
 | A3 — ER diagram, cardinality, participation | [`docs/er_model.md`](docs/er_model.md) §2–§4: overview, four area diagrams, complete diagram |
 | A4 — Weak entities, M:N, self relationship, specialization | [`docs/er_model.md`](docs/er_model.md) §5–§8 |
 | B1 — Relational schema and mapping rules | [`docs/normalization.md`](docs/normalization.md) §B1, [relational schema diagram](docs/img/relational_schema.png) |
-| B2 — `legacy_results` normalization and lossless-join check | [`docs/normalization.md`](docs/normalization.md) §B2, [`sql/b2_lossless_check.sql`](sql/b2_lossless_check.sql), [`docs/b2_output.txt`](docs/b2_output.txt) |
+| B2 — `legacy_results` normalization and lossless-join check | [`docs/normalization.md`](docs/normalization.md) §B2, [`sql/b2_lossless_check.sql`](sql/b2_lossless_check.sql), [`docs/b2_output.txt`](docs/b2_output.txt), negative controls [`tests/b2_negative_check.sh`](tests/b2_negative_check.sh) → [`docs/b2_negative_output.txt`](docs/b2_negative_output.txt) |
 | B3 — `grader_assignment` (3NF, not BCNF) | [`docs/normalization.md`](docs/normalization.md) §B3 |
 | B4 — BCNF of four project tables | [`docs/normalization.md`](docs/normalization.md) §B4 |
 | Open questions for the instructor | [`docs/requirements.md`](docs/requirements.md) §6 |
@@ -91,6 +91,7 @@ createdb cmpe351_dev            # once
 | `sql/20_tests.sql` | Business-rule tests (Part H), on the sample data: for each rule, statements that try to break it and are refused (the database's message is printed with PASS) and valid operations that are accepted. Part 1 covers sessions, questions and exams (BR1, BR4, BR6, BR9, BR10, A4, A5, A8, A9, A12, A18, A22) through the triggers; part 2 follows registrations from registering to an appeal (BR2, BR3, BR5, BR7, BR8, BR11, A10, A11, A13, A15–A17); part 3 does the same through the procedures and checks the three functions against independent queries. G1: for `submit_attempt` and `finalize_session` a trigger created only for the test makes the last step fail, and the test shows that nothing the procedure had already written remains. The test sessions are dated relative to the current time, so the tests do not expire. Also: the triggers work whatever `search_path` the caller has. Rolled back. A21 (READ COMMITTED only) needs its own transaction and is shown with the concurrency experiments. |
 | `sql/21_security_tests.sql` | Security (Part I). With `SET ROLE`: for each of the seven roles at least one allowed and one denied action (`permission denied`, SQLSTATE 42501); a lecturer may change only difficulty and default points through `v_active_questions` (not the type or author: views run with their owner's rights); PUBLIC has no privilege in schema `exam`, also on a routine created after `05_security.sql`. As logins (`SET SESSION AUTHORIZATION`, which changes `session_user` like a real login): a student registers and cancels only for itself, sees only its own rows (RLS), gets nothing from `student_open_fees` for another student, cannot write into another student's attempt or appeal another student's answer, cannot read keys; a proctor checks in and submits only in its own sessions; a lecturer marks and decides appeals only in its own name (a parameter or a setting does not change the marker), and the audit log names the login; the clerk gets an attempt's score from `attempt_score` without reading the marking passes; a used answer key cannot be deleted, a correction is audited and hidden from the auditor; direct writes to free seats, session status, grades, the seat ledger and marking passes are denied; a temporary table named `registration` in front of the caller's `search_path` does not capture `register_for_session`. A denied test passes only with the expected message and SQLSTATE. Rolled back. |
 | `tests/login_demo.sh` | The two demo users through **real** logins (new TCP connections with a random password set for the run): allowed actions, and denied ones checked with their SQLSTATE. Afterwards the users get back exactly the password they had before (none, as built). Run it on a test or development database, after the build: `tests/login_demo.sh <db>`. |
+| `tests/b2_negative_check.sh` | Negative controls of the B2 lossless-join check: the unchanged check passes, and a copy with one source value changed, one decomposed value changed or one decomposed row deleted fails with the expected assertion (exit code 3). Output: `docs/b2_negative_output.txt`. |
 | `tests/privilege_matrix.sql` | Prints the privilege matrix (role × table/view/routine) from the catalog; its output is `docs/privileges.md`. |
 | `tests/views_check.sql` | Each view against the base tables (one row per session / exam question, free seats = ledger = capacity − registered, no understaffed session, upcoming = SCHEDULED sessions of PUBLISHED exams, audit values of answer keys hidden); a negative test that a future session of a DRAFT exam is not listed as upcoming; the BR12 key masking with two probe roles created for the test (a member of `lecturer` sees the keys of CLOSED exams only, any other role sees no keys; a negative control with the role check removed is caught); and the `WITH CHECK OPTION` demonstration: a valid update through `v_active_questions` is accepted, an update that would retire the question through the view is rejected with SQLSTATE 44000. Rolled back. |
 | `tests/query_counts.sh` | Runs each query block of `sql/10_queries.sql` as written and compares its row count with the "Expected rows" comment above it (22 blocks: Q1–Q20 with 3a/3b and 15a/15b). A matching row count does not prove that a query is right, so it then runs `tests/query_semantics.sql`: Q1 and Q5, taken from the file, are compared with references written in a different way (Q1: expected score as of the exam's reference time, and a DRAFT exam without questions is listed; Q5: top 3 by the exact average), each with a negative control showing that the earlier formula would give a different result on this data. Run after the build: `tests/query_counts.sh <db>`. |
@@ -247,6 +248,7 @@ docs/
   er_model.md          Part A3–A4
   normalization.md     Part B1–B4
   b2_output.txt        recorded output of the B2 check
+  b2_negative_output.txt  recorded output of tests/b2_negative_check.sh
   privileges.md        Final Part I: privilege matrix (role x table/view/routine)
   performance.md       Final Part F: performance data, indexes, EXPLAIN before/after
   concurrency.md       Final Part G: G1 atomicity and the G2 experiments with timelines
@@ -276,6 +278,7 @@ tests/
   mutation_check.out      output of the last mutation run
   login_demo.sh           the two demo users through real logins (after the build)
   privilege_matrix.sql    prints the privilege matrix of docs/privileges.md from the catalog
+  b2_negative_check.sh    negative controls of the B2 lossless-join check (one change each)
 perf/
   generate_perf_data.sql  Part F: +315,436 answers of a consistent 2026 history (not in build.sh)
   run_perf.sh             loads it, checks the invariants, EXPLAIN before/after, times all queries
@@ -301,6 +304,11 @@ psql -X -d YOUR_DB_NAME -tAc "select version()" >> docs/b2_output.txt
   a new connection.
 - It ends with assertions: a non-zero EXCEPT ALL difference raises an exception, so a failed
   lossless check gives a non-zero exit code, just like an SQL error.
+- Negative controls: `tests/b2_negative_check.sh YOUR_DB_NAME` runs the unchanged check (it must
+  pass) and three copies with one change inserted before the assertions: one value of the source
+  export changed, one value of a decomposed relation changed, one row of a decomposed relation
+  deleted. Each copy must fail with the expected assertion message and exit code 3. Output:
+  `docs/b2_negative_output.txt`.
 
 ## Diagrams
 

@@ -173,8 +173,9 @@ E,S→R; R→B; Q→P,K; E,Q→X; E,S,Q→A.
    theorem. Each FD lies inside one relation.
 
 `sql/b2_lossless_check.sql` rejoins the relations and compares the result with the original:
-EXCEPT ALL in both directions leaves **0 and 0** rows. A negative control (one row deleted)
-fails with 2 rows left.
+EXCEPT ALL in both directions leaves **0 and 0** rows. `tests/b2_negative_check.sh` shows that
+the check is not vacuous: a copy with one source value changed, one decomposed value changed or
+one decomposed row deleted fails its assertions (exit code 3).
 
 </div>
 <div>

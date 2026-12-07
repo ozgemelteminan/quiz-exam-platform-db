@@ -367,6 +367,19 @@ failed as intended. Step 5 showed 2 rows left, step 8 raised
 `ERROR: r_1nf EXCEPT ALL reconstructed: 2 rows`, and the command exited with code 3 without
 writing the version line.
 
+`tests/b2_negative_check.sh` repeats such controls automatically (output:
+`docs/b2_negative_output.txt`). It runs the unchanged script, which must pass, and three copies,
+each with one change inserted just before the assertions of step 8:
+
+| Change | Assertion raised | Exit code |
+|---|---|---|
+| one value of the source export: an awarded point in `legacy_results` lowered by 1 | `legacy EXCEPT ALL reconstructed_original: 1 rows` | 3 |
+| one value of a decomposed relation: the building of room KDK-A101 in `b_room` | `r_1nf EXCEPT ALL reconstructed: 8 rows` | 3 |
+| one row of a decomposed relation: room KDK-A101 deleted from `b_room` | `r_1nf EXCEPT ALL reconstructed: 8 rows` | 3 |
+
+KDK-A101 appears in 8 of the 13 rows, so 8 rows no longer rejoin. The source change affects one
+row of the original export, so only the round trip to the original (step 6) differs.
+
 Conclusion:
 - On the sample, the given FDs hold.
 - The BCNF decomposition rejoins to exactly the 1NF relation as a multiset.
