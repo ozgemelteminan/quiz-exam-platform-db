@@ -111,8 +111,8 @@ BEGIN
   -- automatic (marker_id NULL) and awards the full points if correct, otherwise 0
   -- (correct = selected key label, or |response - expected| <= tolerance, A18; blank = 0, A13).
   -- Once the attempt is SUBMITTED or GRADED this first pass must exist; a CHECKED_IN attempt
-  -- has no passes yet. Checked here on the data; the marking procedure of a later milestone
-  -- must produce the same.
+  -- has no passes yet. Checked here on the data; submit_attempt (sql/02_functions.sql)
+  -- produces the same.
   SELECT count(*) INTO n FROM exam.answer x
   JOIN exam.attempt a USING (attempt_id) JOIN exam.registration r USING (registration_id)
   JOIN exam.exam_session s USING (session_id)
@@ -234,8 +234,9 @@ BEGIN
   IF failures <> '' THEN
     RAISE EXCEPTION 'invariants FAILED:%', failures;
   END IF;
-  -- Not covered here (later milestones): audit-log completeness (BR11, needs the audit
-  -- triggers), BR12 privileges, and rules about the order of events (BR3 transitions).
+  -- Not covered here: audit-log consistency (BR11, tests/seed_checks.sql and sql/20_tests.sql),
+  -- BR12 privileges (sql/21_security_tests.sql) and the order of status changes
+  -- (BR3, enforced by triggers and tested in sql/20_tests.sql).
   RAISE NOTICE 'PASS  invariants: all 28 implemented invariant checks passed (% sessions, % registrations)',
     (SELECT count(*) FROM exam.exam_session), (SELECT count(*) FROM exam.registration);
 END $$;

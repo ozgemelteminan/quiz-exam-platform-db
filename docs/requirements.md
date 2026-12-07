@@ -74,7 +74,8 @@ Legend:
 - **Procedure**: stored procedure
 - **Privilege**: GRANT/REVOKE, column privileges or views
 
-The object names below are planned names. Triggers and procedures are implemented after M1.
+The object names below were planned in M1. They are implemented in `sql/02_functions.sql`,
+`sql/03_triggers.sql` and `sql/05_security.sql` (see the implementation notes after the table).
 "Lock (§4.1)" means the operation follows the common lock protocol in §4.1.
 
 | Rule | What must hold | Enforcement |
@@ -117,9 +118,10 @@ Implementation notes (Final milestone, `sql/02_functions.sql` and `sql/03_trigge
   so it would not show who logged in.
 - Procedures (`sql/02_functions.sql`): besides the four required ones, `cancel_registration` and
   `check_in` make the other status changes of a registration, as §4.1 allows them only through
-  procedures. `mark_answer(answer_id, points)` takes the marker from the setting
-  `exam.instructor_id` (an optional third parameter overrides it), because a marking pass with no
-  marker would mean automatic marking (A15). A lecturer's normal pass is for non-blank open-ended
+  procedures. `mark_answer(answer_id, points)` takes the marker from the login (`session_user`, A24),
+  because a marking pass with no marker would mean automatic marking (A15). The optional third
+  parameter may name another instructor only for `exam_admin`; a lecturer can only mark in its
+  own name. A lecturer's normal pass is for non-blank open-ended
   answers; the others are marked automatically by `submit_attempt`. `register_for_session`
   inserts in a nested `BEGIN … EXCEPTION` block (an implicit savepoint) that turns a unique or
   CHECK violation from a concurrent registration into a clear message and re-raises it, so the

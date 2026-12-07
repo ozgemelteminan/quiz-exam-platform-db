@@ -21,9 +21,11 @@ Everything that happens is consistent with the business rules: the seat
 ledger, exam totals, automatic marking, marking passes, grades, appeals,
 payments and the audit log (see tests/invariants.sql and tests/seed_checks.sql).
 
-Note for the Final milestone: the triggers of sql/03_triggers.sql will
-maintain free_seats, exam totals and the audit log themselves. This file
-writes the final values directly; it will be adapted when the triggers exist.
+The triggers of sql/03_triggers.sql maintain free_seats, exam totals and the
+audit log for new changes. This file writes the finished history with its
+final values directly, so it switches the user triggers off while loading
+(ALTER TABLE ... DISABLE TRIGGER USER) and on again at the end;
+tests/invariants.sql and tests/seed_checks.sql then check the loaded data.
 """
 import datetime as dt
 import json

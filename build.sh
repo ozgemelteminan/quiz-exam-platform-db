@@ -11,9 +11,9 @@
 #   it) and the project roles (which belong to the whole cluster; see
 #   sql/00_reset.sql).
 # * The whole build is ONE transaction (psql --single-transaction,
-#   -v ON_ERROR_STOP=1): reset, schema, constraint tests, triggers, views,
-#   sample data, the checks of the data and the views, and the business-rule
-#   tests (later also functions, procedures and security).
+#   -v ON_ERROR_STOP=1): reset, schema, constraint tests, functions and
+#   procedures, triggers, views, security, sample data, indexes, the checks
+#   of the data and the views, and the business-rule and security tests.
 #   If any step fails, everything is rolled back and the previous state
 #   is kept unchanged.
 # * The database must be named explicitly (no PGDATABASE fallback).
