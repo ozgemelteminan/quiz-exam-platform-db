@@ -174,8 +174,9 @@ E,S→R; R→B; Q→P,K; E,Q→X; E,S,Q→A.
 
 `sql/b2_lossless_check.sql` rejoins the relations and compares the result with the original:
 EXCEPT ALL in both directions leaves **0 and 0** rows. `tests/b2_negative_check.sh` shows that
-the check is not vacuous: a copy with one source value changed, one decomposed value changed or
-one decomposed row deleted fails its assertions (exit code 3).
+the check is not vacuous: a copy with one source value changed, one decomposed value changed,
+one decomposed row deleted or one source row duplicated fails its assertions (exit code 3). For
+the duplicate, set EXCEPT finds no difference, so only the multiset check (EXCEPT ALL) catches it.
 
 </div>
 <div>
