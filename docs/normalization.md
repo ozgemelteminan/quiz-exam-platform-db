@@ -367,9 +367,10 @@ failed as intended. Step 5 showed 2 rows left, step 8 raised
 `ERROR: r_1nf EXCEPT ALL reconstructed: 2 rows`, and the command exited with code 3 without
 writing the version line.
 
-`tests/b2_negative_check.sh` repeats such controls automatically (output:
-`docs/b2_negative_output.txt`). It runs the unchanged script, which must pass, and four copies,
-each with one change inserted just before the assertions of step 8:
+`tests/b2_negative_check.sh` runs the check and such controls in one command (output:
+`docs/b2_negative_output.txt`, ending with a summary table). It runs the unchanged script first,
+which must pass, and then four copies, each with one change inserted just before the assertions
+of step 8:
 
 | Change | Assertion raised | Exit code |
 |---|---|---|
@@ -382,11 +383,19 @@ KDK-A101 appears in 8 of the 13 rows, so 8 rows no longer rejoin. The source cha
 row of the original export, so only the round trip to the original (step 6) differs.
 
 The duplicate tests the reason for using EXCEPT ALL (step 7b). Before the assertions, the copy
-checks that nothing but the multiplicity changed: set EXCEPT leaves 0 rows in both directions, so
-a set-based check would pass; EXCEPT ALL leaves 1 row (export → rebuilt) and 0 rows (rebuilt →
-export); the row now occurs twice. If anything else differed, the copy would stop with another
-message and the case would fail. The multiset assertion of the round trip then fails as
-expected.
+prints and checks that nothing but the multiplicity changed:
+
+```
+NOTICE:  duplicated row key (exam_code, student_no, question_code) = (FA-MID-2026, 2026001, Q-ACC-002): multiplicity 1 -> 2
+NOTICE:  EXCEPT ALL export -> rebuilt: 1 row, key (FA-MID-2026, 2026001, Q-ACC-002); rebuilt -> export: 0 rows
+NOTICE:  set EXCEPT: 0 / 0 rows (a set-based check would pass)
+ERROR:   legacy EXCEPT ALL reconstructed_original: 1 rows
+```
+
+If the multiplicity were not 1 → 2, the EXCEPT ALL difference were another key or more than one
+row, or set EXCEPT found a difference, the copy would stop with another message and the case
+would fail. A run with a duplicate whose awarded points were also changed was tried and stopped
+with "duplicate case is not a pure multiplicity change" as intended.
 
 Conclusion:
 - On the sample, the given FDs hold.

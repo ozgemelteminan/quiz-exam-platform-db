@@ -1,38 +1,85 @@
-B2 negative controls - 2026-12-09 23:26 +03 - PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+B2 lossless check with negative controls - 2026-12-13 01:15 +03 - PostgreSQL 16.16 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
 =====================================================================
-case: unchanged_check
+case: 0_unchanged_check
 psql exit code: 0 (expected 0)
 messages:
   NOTICE:  B2 lossless check: all assertions passed
 result: PASS
 =====================================================================
-case: source_value_changed
-change: UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';
+case: 1_source_value_changed
+change:
+  UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';
 psql exit code: 3 (expected 3)
 messages:
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
 result: PASS
 =====================================================================
-case: decomposed_value_changed
-change: UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';
+case: 2_decomposed_value_changed
+change:
+  UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';
 psql exit code: 3 (expected 3)
 messages:
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
-case: decomposed_row_deleted
-change: DELETE FROM b_room WHERE room_code = 'KDK-A101';
+case: 3_decomposed_row_deleted
+change:
+  DELETE FROM b_room WHERE room_code = 'KDK-A101';
 psql exit code: 3 (expected 3)
 messages:
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
-case: source_row_duplicated
-change: SET client_min_messages = notice; INSERT INTO legacy_results SELECT * FROM legacy_results WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002'; DO $dup$ DECLARE set_a bigint; set_b bigint; all_a bigint; all_b bigint; copies bigint; BEGIN SELECT count(*) INTO set_a FROM (SELECT * FROM legacy_results EXCEPT SELECT * FROM reconstructed_original) d; SELECT count(*) INTO set_b FROM (SELECT * FROM reconstructed_original EXCEPT SELECT * FROM legacy_results) d; SELECT count(*) INTO all_a FROM (SELECT * FROM legacy_results EXCEPT ALL SELECT * FROM reconstructed_original) d; SELECT count(*) INTO all_b FROM (SELECT * FROM reconstructed_original EXCEPT ALL SELECT * FROM legacy_results) d; SELECT count(*) INTO copies FROM legacy_results WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002'; IF set_a <> 0 OR set_b <> 0 OR all_a <> 1 OR all_b <> 0 OR copies <> 2 THEN RAISE EXCEPTION 'duplicate case is not a pure multiplicity change: EXCEPT % / %, EXCEPT ALL % / %, copies %', set_a, set_b, all_a, all_b, copies; END IF; RAISE NOTICE 'duplicate row: the row occurs % times; set EXCEPT difference % / % (a set check would pass); EXCEPT ALL difference % / %', copies, set_a, set_b, all_a, all_b; END $dup$;
+case: 4_source_row_duplicated
+change:
+  SET client_min_messages = notice;
+  CREATE TEMP TABLE dup_key AS
+  SELECT 'FA-MID-2026'::text AS exam_code, '2026001'::text AS student_no, 'Q-ACC-002'::text AS question_code,
+         (SELECT count(*) FROM legacy_results
+           WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002') AS before_count;
+  INSERT INTO legacy_results
+  SELECT l.* FROM legacy_results l
+  JOIN dup_key k ON (l.exam_code, l.student_no, l.question_code) = (k.exam_code, k.student_no, k.question_code);
+  DO $dup$
+  DECLARE
+    k record; after_count bigint; set_a bigint; set_b bigint; all_a bigint; all_b bigint;
+    diff_rows bigint; diff_keys bigint; diff_key text; dup_key_text text;
+  BEGIN
+    SELECT * INTO k FROM dup_key;
+    dup_key_text := k.exam_code || ', ' || k.student_no || ', ' || k.question_code;
+    SELECT count(*) INTO after_count FROM legacy_results l
+     WHERE (l.exam_code, l.student_no, l.question_code) = (k.exam_code, k.student_no, k.question_code);
+    SELECT count(*) INTO set_a FROM (SELECT * FROM legacy_results EXCEPT SELECT * FROM reconstructed_original) d;
+    SELECT count(*) INTO set_b FROM (SELECT * FROM reconstructed_original EXCEPT SELECT * FROM legacy_results) d;
+    SELECT count(*) INTO all_a FROM (SELECT * FROM legacy_results EXCEPT ALL SELECT * FROM reconstructed_original) d;
+    SELECT count(*) INTO all_b FROM (SELECT * FROM reconstructed_original EXCEPT ALL SELECT * FROM legacy_results) d;
+    SELECT count(*), count(DISTINCT (d.exam_code, d.student_no, d.question_code)),
+           min(d.exam_code || ', ' || d.student_no || ', ' || d.question_code)
+      INTO diff_rows, diff_keys, diff_key
+      FROM (SELECT * FROM legacy_results EXCEPT ALL SELECT * FROM reconstructed_original) d;
+    IF k.before_count <> 1 OR after_count <> 2 OR set_a <> 0 OR set_b <> 0 OR all_a <> 1 OR all_b <> 0
+       OR diff_rows <> 1 OR diff_keys <> 1 OR diff_key IS DISTINCT FROM dup_key_text THEN
+      RAISE EXCEPTION 'duplicate case is not a pure multiplicity change of (%): multiplicity % -> %, set EXCEPT % / %, EXCEPT ALL % / %, difference key %',
+        dup_key_text, k.before_count, after_count, set_a, set_b, all_a, all_b, diff_key;
+    END IF;
+    RAISE NOTICE 'duplicated row key (exam_code, student_no, question_code) = (%): multiplicity % -> %',
+      dup_key_text, k.before_count, after_count;
+    RAISE NOTICE 'EXCEPT ALL export -> rebuilt: % row, key (%); rebuilt -> export: % rows',
+      all_a, diff_key, all_b;
+    RAISE NOTICE 'set EXCEPT: % / % rows (a set-based check would pass)', set_a, set_b;
+  END $dup$;
 psql exit code: 3 (expected 3)
 messages:
-  NOTICE:  duplicate row: the row occurs 2 times; set EXCEPT difference 0 / 0 (a set check would pass); EXCEPT ALL difference 1 / 0
+  NOTICE:  duplicated row key (exam_code, student_no, question_code) = (FA-MID-2026, 2026001, Q-ACC-002): multiplicity 1 -> 2
+  NOTICE:  EXCEPT ALL export -> rebuilt: 1 row, key (FA-MID-2026, 2026001, Q-ACC-002); rebuilt -> export: 0 rows
+  NOTICE:  set EXCEPT: 0 / 0 rows (a set-based check would pass)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
 result: PASS
 =====================================================================
-b2 negative check: PASS (the unchanged check passes; each single change, including an exact duplicate row, is caught)
+summary (clean run first, then one change per case):
+  0_unchanged_check          exit 0 PASS
+  1_source_value_changed     exit 3 PASS
+  2_decomposed_value_changed exit 3 PASS
+  3_decomposed_row_deleted   exit 3 PASS
+  4_source_row_duplicated    exit 3 PASS
+b2 negative check: PASS (the clean check passes; each broken copy, including an exact duplicate row, is caught for the expected reason)
