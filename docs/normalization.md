@@ -369,8 +369,10 @@ writing the version line.
 
 `tests/b2_negative_check.sh` runs the check and such controls in one command (output:
 `docs/b2_negative_output.txt`, ending with a summary table). It runs the unchanged script first,
-which must pass, and then four copies, each with one change inserted just before the assertions
-of step 8:
+which must pass, and then five broken copies. In each copy the change is inserted just before
+the assertions of step 8, followed by a difference report: for each of the four EXCEPT ALL
+comparisons it prints the number of differing rows and every key (exam_code, student_no,
+question_code) involved.
 
 | Change | Assertion raised | Exit code |
 |---|---|---|
@@ -378,6 +380,7 @@ of step 8:
 | one value of a decomposed relation: the building of room KDK-A101 in `b_room` | `r_1nf EXCEPT ALL reconstructed: 8 rows` | 3 |
 | one row of a decomposed relation: room KDK-A101 deleted from `b_room` | `r_1nf EXCEPT ALL reconstructed: 8 rows` | 3 |
 | one row of the source export duplicated with all field values kept | `legacy EXCEPT ALL reconstructed_original: 1 rows` | 3 |
+| two different keys at the same time: an awarded point of (FA-MID-2026, 2026001, Q-ACC-002) and of (FA-MID-2026, 2026003, Q-ACC-001) lowered by 1 | `legacy EXCEPT ALL reconstructed_original: 2 rows` | 3 |
 
 KDK-A101 appears in 8 of the 13 rows, so 8 rows no longer rejoin. The source change affects one
 row of the original export, so only the round trip to the original (step 6) differs.
@@ -396,6 +399,20 @@ If the multiplicity were not 1 → 2, the EXCEPT ALL difference were another key
 row, or set EXCEPT found a difference, the copy would stop with another message and the case
 would fail. A run with a duplicate whose awarded points were also changed was tried and stopped
 with "duplicate case is not a pure multiplicity change" as intended.
+
+The two-key case checks that the report names every differing key, not only the first one:
+
+```
+NOTICE:  difference report: r_1nf -> reconstructed: 0 row(s)
+NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
+NOTICE:  difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
+NOTICE:  difference report: rebuilt original -> legacy: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
+ERROR:   legacy EXCEPT ALL reconstructed_original: 2 rows
+```
+
+Both keys must appear in both directions of the round trip, and the 1NF rejoin must show no
+difference; otherwise the case fails. A run with a report that kept only one key per comparison
+was tried and failed this case as intended.
 
 Conclusion:
 - On the sample, the given FDs hold.

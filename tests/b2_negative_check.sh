@@ -8,8 +8,11 @@
 #
 # One command runs, in this order:
 #   0. the unchanged check (sql/b2_lossless_check.sql): it must pass;
-#   1-4. four copies of it, each with ONE change inserted just before step 8
-#        (the assertions); each must fail with the expected assertion:
+#   1-5. five broken copies of it: the change is inserted just before step 8
+#        (the assertions), followed by a difference report that lists, for
+#        each of the four EXCEPT ALL comparisons, the number of differing
+#        rows and the keys (exam_code, student_no, question_code) involved;
+#        each copy must then fail with the expected assertion:
 #   1. one value of the source export changed (an awarded point in
 #      legacy_results): the round trip to the original must fail;
 #   2. one value of a decomposed relation changed (a building in b_room):
@@ -23,7 +26,12 @@
 #      and that set EXCEPT finds no difference (so a set-based check would
 #      pass). If any of this does not hold, it stops with another message
 #      and the case fails. Then the multiset assertion of the round trip
-#      must fail.
+#      must fail;
+#   5. two different keys changed at the same time (an awarded point of
+#      (FA-MID-2026, 2026001, Q-ACC-002) and of (FA-MID-2026, 2026003,
+#      Q-ACC-001)): the difference report must name BOTH keys in both
+#      directions of the round trip, report no difference for the 1NF
+#      rejoin, and the assertion must count 2 rows.
 # A modified copy passes only with psql exit code 3 (ON_ERROR_STOP), every
 # expected message, and without "all assertions passed". The output ends
 # with a summary table. The script exits with 1 if any case fails.
@@ -50,6 +58,33 @@ fi
 awk -v mark="$MARK" '$0 == mark { exit } { print }' "$CHECK" > "$WORK/head.sql"
 awk -v mark="$MARK" 'f || $0 == mark { f = 1; print }' "$CHECK" > "$WORK/tail.sql"
 
+# Difference report, run in every broken copy after its change: one line per
+# EXCEPT ALL comparison with the number of rows and every key that differs.
+read -r -d '' REPORT_SQL <<'SQL'
+SET client_min_messages = notice;
+CREATE FUNCTION pg_temp.b2_report(label text, q text) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE rows_n bigint; keys_n bigint; key_list text;
+BEGIN
+  EXECUTE 'SELECT count(*), count(DISTINCT (d.exam_code, d.student_no, d.question_code)), '
+       || 'string_agg(DISTINCT ''('' || d.exam_code || '', '' || d.student_no || '', '' || d.question_code || '')'', ''; '' '
+       || 'ORDER BY ''('' || d.exam_code || '', '' || d.student_no || '', '' || d.question_code || '')'') '
+       || 'FROM (' || q || ') d'
+     INTO rows_n, keys_n, key_list;
+  IF rows_n = 0 THEN
+    RAISE NOTICE 'difference report: %: 0 row(s)', label;
+  ELSE
+    RAISE NOTICE 'difference report: %: % row(s), % key(s): %', label, rows_n, keys_n, key_list;
+  END IF;
+END $f$;
+DO $rep$
+BEGIN
+  PERFORM pg_temp.b2_report('r_1nf -> reconstructed', 'SELECT * FROM r_1nf EXCEPT ALL SELECT * FROM reconstructed');
+  PERFORM pg_temp.b2_report('reconstructed -> r_1nf', 'SELECT * FROM reconstructed EXCEPT ALL SELECT * FROM r_1nf');
+  PERFORM pg_temp.b2_report('legacy -> rebuilt original', 'SELECT * FROM legacy_results EXCEPT ALL SELECT * FROM reconstructed_original');
+  PERFORM pg_temp.b2_report('rebuilt original -> legacy', 'SELECT * FROM reconstructed_original EXCEPT ALL SELECT * FROM legacy_results');
+END $rep$;
+SQL
+
 failed=0
 summary=""
 : > "$OUT"
@@ -64,8 +99,9 @@ run_case() {
     cp "$CHECK" "$file"
   else
     { cat "$WORK/head.sql"
-      echo "-- NEGATIVE CONTROL: one change before the assertions"
+      echo "-- NEGATIVE CONTROL: the change, then the difference report, then the assertions"
       printf '%s\n' "$change"
+      printf '%s\n' "$REPORT_SQL"
       cat "$WORK/tail.sql"; } > "$file"
   fi
   out="$(psql -X -q -d "$DB" -v ON_ERROR_STOP=1 -f "$file" 2>&1)"
@@ -103,14 +139,20 @@ run_case 0_unchanged_check 0 '' \
 # 1-3. one value changed or one row deleted
 run_case 1_source_value_changed 3 \
   "UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';" \
+  'difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
+  'difference report: rebuilt original -> legacy: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
   'legacy EXCEPT ALL reconstructed_original: 1 rows'
 
 run_case 2_decomposed_value_changed 3 \
   "UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';" \
+  'difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s):' \
+  'difference report: reconstructed -> r_1nf: 8 row(s), 8 key(s):' \
   'r_1nf EXCEPT ALL reconstructed: 8 rows'
 
 run_case 3_decomposed_row_deleted 3 \
   "DELETE FROM b_room WHERE room_code = 'KDK-A101';" \
+  'difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s):' \
+  'difference report: reconstructed -> r_1nf: 0 row(s)' \
   'r_1nf EXCEPT ALL reconstructed: 8 rows'
 
 # 4. an exact duplicate of one source row: only the multiplicity changes
@@ -157,13 +199,24 @@ run_case 4_source_row_duplicated 3 "$DUP_SQL" \
   'duplicated row key (exam_code, student_no, question_code) = (FA-MID-2026, 2026001, Q-ACC-002): multiplicity 1 -> 2' \
   'EXCEPT ALL export -> rebuilt: 1 row, key (FA-MID-2026, 2026001, Q-ACC-002); rebuilt -> export: 0 rows' \
   'set EXCEPT: 0 / 0 rows (a set-based check would pass)' \
+  'difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
+  'difference report: rebuilt original -> legacy: 0 row(s)' \
   'legacy EXCEPT ALL reconstructed_original: 1 rows'
+
+# 5. two different keys differ at the same time: the report must name both
+run_case 5_two_keys_changed 3 \
+  "UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE (exam_code, student_no, question_code) IN (('FA-MID-2026', '2026001', 'Q-ACC-002'), ('FA-MID-2026', '2026003', 'Q-ACC-001'));" \
+  'difference report: r_1nf -> reconstructed: 0 row(s)' \
+  'difference report: reconstructed -> r_1nf: 0 row(s)' \
+  'difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)' \
+  'difference report: rebuilt original -> legacy: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)' \
+  'legacy EXCEPT ALL reconstructed_original: 2 rows'
 
 log "====================================================================="
 log "summary (clean run first, then one change per case):"
 printf '%s' "$summary" | sed 's/^/  /' | tee -a "$OUT"
 if [ "$failed" -eq 0 ]; then
-  log "b2 negative check: PASS (the clean check passes; each broken copy, including an exact duplicate row, is caught for the expected reason)"
+  log "b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason, and the difference report names every differing key)"
 else
   log "b2 negative check: FAIL"
 fi

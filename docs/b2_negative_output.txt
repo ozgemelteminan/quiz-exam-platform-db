@@ -1,4 +1,4 @@
-B2 lossless check with negative controls - 2026-12-13 01:15 +03 - PostgreSQL 16.16 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+B2 lossless check with negative controls - 2026-12-13 23:40 +03 - PostgreSQL 16.16 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
 =====================================================================
 case: 0_unchanged_check
 psql exit code: 0 (expected 0)
@@ -11,6 +11,10 @@ change:
   UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';
 psql exit code: 3 (expected 3)
 messages:
+  NOTICE:  difference report: r_1nf -> reconstructed: 0 row(s)
+  NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
+  NOTICE:  difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
+  NOTICE:  difference report: rebuilt original -> legacy: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
 result: PASS
 =====================================================================
@@ -19,6 +23,10 @@ change:
   UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';
 psql exit code: 3 (expected 3)
 messages:
+  NOTICE:  difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: reconstructed -> r_1nf: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: legacy -> rebuilt original: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: rebuilt original -> legacy: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
@@ -27,6 +35,10 @@ change:
   DELETE FROM b_room WHERE room_code = 'KDK-A101';
 psql exit code: 3 (expected 3)
 messages:
+  NOTICE:  difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
+  NOTICE:  difference report: legacy -> rebuilt original: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: rebuilt original -> legacy: 0 row(s)
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
@@ -73,7 +85,23 @@ messages:
   NOTICE:  duplicated row key (exam_code, student_no, question_code) = (FA-MID-2026, 2026001, Q-ACC-002): multiplicity 1 -> 2
   NOTICE:  EXCEPT ALL export -> rebuilt: 1 row, key (FA-MID-2026, 2026001, Q-ACC-002); rebuilt -> export: 0 rows
   NOTICE:  set EXCEPT: 0 / 0 rows (a set-based check would pass)
+  NOTICE:  difference report: r_1nf -> reconstructed: 0 row(s)
+  NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
+  NOTICE:  difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
+  NOTICE:  difference report: rebuilt original -> legacy: 0 row(s)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
+result: PASS
+=====================================================================
+case: 5_two_keys_changed
+change:
+  UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE (exam_code, student_no, question_code) IN (('FA-MID-2026', '2026001', 'Q-ACC-002'), ('FA-MID-2026', '2026003', 'Q-ACC-001'));
+psql exit code: 3 (expected 3)
+messages:
+  NOTICE:  difference report: r_1nf -> reconstructed: 0 row(s)
+  NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
+  NOTICE:  difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: rebuilt original -> legacy: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
+  ERROR:  legacy EXCEPT ALL reconstructed_original: 2 rows
 result: PASS
 =====================================================================
 summary (clean run first, then one change per case):
@@ -82,4 +110,5 @@ summary (clean run first, then one change per case):
   2_decomposed_value_changed exit 3 PASS
   3_decomposed_row_deleted   exit 3 PASS
   4_source_row_duplicated    exit 3 PASS
-b2 negative check: PASS (the clean check passes; each broken copy, including an exact duplicate row, is caught for the expected reason)
+  5_two_keys_changed         exit 3 PASS
+b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason, and the difference report names every differing key)
