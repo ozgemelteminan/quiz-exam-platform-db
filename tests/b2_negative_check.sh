@@ -8,11 +8,15 @@
 #
 # One command runs, in this order:
 #   0. the unchanged check (sql/b2_lossless_check.sql): it must pass;
-#   1-5. five broken copies of it: the change is inserted just before step 8
-#        (the assertions), followed by a difference report that lists, for
-#        each of the four EXCEPT ALL comparisons, the number of differing
-#        rows and the keys (exam_code, student_no, question_code) involved;
-#        each copy must then fail with the expected assertion:
+#   1-6. six broken copies of it: the change is inserted just before step 8
+#        (the assertions), followed by a difference report. The report lists,
+#        for each of the four EXCEPT ALL comparisons, the number of differing
+#        rows and the keys (exam_code, student_no, question_code) involved,
+#        and then classifies the keys of each pair of relations (1NF vs
+#        rejoin, export vs rebuilt export) into LOST (on the source side
+#        only), EXTRA (on the rebuilt side only) and CHANGED (on both sides,
+#        with different rows or multiplicity). Each copy must then fail with
+#        the expected assertion:
 #   1. one value of the source export changed (an awarded point in
 #      legacy_results): the round trip to the original must fail;
 #   2. one value of a decomposed relation changed (a building in b_room):
@@ -31,7 +35,13 @@
 #      (FA-MID-2026, 2026001, Q-ACC-002) and of (FA-MID-2026, 2026003,
 #      Q-ACC-001)): the difference report must name BOTH keys in both
 #      directions of the round trip, report no difference for the 1NF
-#      rejoin, and the assertion must count 2 rows.
+#      rejoin, and the assertion must count 2 rows;
+#   6. a new source key without a counterpart in one decomposed relation:
+#      the row (FA-MID-2026, 2026001, Q-ACC-003) is added to the export, to
+#      the 1NF relation, to b_question and to b_result, but not to
+#      b_exam_question. The rejoin loses it, and the report must show it
+#      separately as the only LOST key (no EXTRA or CHANGED key) for both
+#      pairs; the assertion must count 1 row.
 # A modified copy passes only with psql exit code 3 (ON_ERROR_STOP), every
 # expected message, and without "all assertions passed". The output ends
 # with a summary table. The script exits with 1 if any case fails.
@@ -76,12 +86,38 @@ BEGIN
     RAISE NOTICE 'difference report: %: % row(s), % key(s): %', label, rows_n, keys_n, key_list;
   END IF;
 END $f$;
+-- Keys of a pair of relations: LOST = only on the source side, EXTRA = only on
+-- the rebuilt side, CHANGED = on both sides but with different rows.
+CREATE FUNCTION pg_temp.b2_classify(label text, src text, rebuilt text) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE r record;
+  fmt CONSTANT text := '''('' || x.exam_code || '', '' || x.student_no || '', '' || x.question_code || '')''';
+BEGIN
+  EXECUTE format($q$
+    WITH a AS (%1$s), b AS (%2$s),
+    ka AS (SELECT DISTINCT exam_code, student_no, question_code FROM a),
+    kb AS (SELECT DISTINCT exam_code, student_no, question_code FROM b),
+    diff AS (SELECT exam_code, student_no, question_code FROM (SELECT * FROM a EXCEPT ALL SELECT * FROM b) d
+             UNION
+             SELECT exam_code, student_no, question_code FROM (SELECT * FROM b EXCEPT ALL SELECT * FROM a) d),
+    lost AS (SELECT * FROM ka EXCEPT SELECT * FROM kb),
+    extra AS (SELECT * FROM kb EXCEPT SELECT * FROM ka),
+    changed AS (SELECT * FROM diff INTERSECT SELECT * FROM ka INTERSECT SELECT * FROM kb)
+    SELECT (SELECT count(*) FROM lost) AS lost_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM lost x) AS lost_l,
+           (SELECT count(*) FROM extra) AS extra_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM extra x) AS extra_l,
+           (SELECT count(*) FROM changed) AS changed_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM changed x) AS changed_l
+  $q$, src, rebuilt, fmt) INTO r;
+  RAISE NOTICE 'difference report: % keys: lost % key(s)%; extra % key(s)%; changed % key(s)%', label,
+    r.lost_n, coalesce(': ' || r.lost_l, ''), r.extra_n, coalesce(': ' || r.extra_l, ''),
+    r.changed_n, coalesce(': ' || r.changed_l, '');
+END $f$;
 DO $rep$
 BEGIN
   PERFORM pg_temp.b2_report('r_1nf -> reconstructed', 'SELECT * FROM r_1nf EXCEPT ALL SELECT * FROM reconstructed');
   PERFORM pg_temp.b2_report('reconstructed -> r_1nf', 'SELECT * FROM reconstructed EXCEPT ALL SELECT * FROM r_1nf');
   PERFORM pg_temp.b2_report('legacy -> rebuilt original', 'SELECT * FROM legacy_results EXCEPT ALL SELECT * FROM reconstructed_original');
   PERFORM pg_temp.b2_report('rebuilt original -> legacy', 'SELECT * FROM reconstructed_original EXCEPT ALL SELECT * FROM legacy_results');
+  PERFORM pg_temp.b2_classify('r_1nf vs reconstructed', 'SELECT * FROM r_1nf', 'SELECT * FROM reconstructed');
+  PERFORM pg_temp.b2_classify('legacy vs rebuilt original', 'SELECT * FROM legacy_results', 'SELECT * FROM reconstructed_original');
 END $rep$;
 SQL
 
@@ -122,10 +158,10 @@ run_case() {
   if [ "$want_code" -ne 0 ] && printf '%s' "$out" | grep -qF 'all assertions passed'; then ok=0; fi
   if [ "$ok" -eq 1 ]; then
     log "result: PASS"
-    summary="$summary$(printf '%-26s %-6s %s' "$name" "exit $code" PASS)"$'\n'
+    summary="$summary$(printf '%-36s %-6s %s' "$name" "exit $code" PASS)"$'\n'
   else
     log "result: FAIL (expected exit code $want_code and every expected text)"
-    summary="$summary$(printf '%-26s %-6s %s' "$name" "exit $code" FAIL)"$'\n'
+    summary="$summary$(printf '%-36s %-6s %s' "$name" "exit $code" FAIL)"$'\n'
     failed=1
   fi
 }
@@ -141,18 +177,22 @@ run_case 1_source_value_changed 3 \
   "UPDATE legacy_results SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-002';" \
   'difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
   'difference report: rebuilt original -> legacy: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
+  'difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
   'legacy EXCEPT ALL reconstructed_original: 1 rows'
 
 run_case 2_decomposed_value_changed 3 \
   "UPDATE b_room SET room_building = 'Kadıköy B Block' WHERE room_code = 'KDK-A101';" \
   'difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s):' \
   'difference report: reconstructed -> r_1nf: 8 row(s), 8 key(s):' \
+  'difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 8 key(s):' \
   'r_1nf EXCEPT ALL reconstructed: 8 rows'
 
 run_case 3_decomposed_row_deleted 3 \
   "DELETE FROM b_room WHERE room_code = 'KDK-A101';" \
   'difference report: r_1nf -> reconstructed: 8 row(s), 8 key(s):' \
   'difference report: reconstructed -> r_1nf: 0 row(s)' \
+  'difference report: r_1nf vs reconstructed keys: lost 8 key(s):' \
+  '; extra 0 key(s); changed 0 key(s)' \
   'r_1nf EXCEPT ALL reconstructed: 8 rows'
 
 # 4. an exact duplicate of one source row: only the multiplicity changes
@@ -201,6 +241,7 @@ run_case 4_source_row_duplicated 3 "$DUP_SQL" \
   'set EXCEPT: 0 / 0 rows (a set-based check would pass)' \
   'difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
   'difference report: rebuilt original -> legacy: 0 row(s)' \
+  'difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)' \
   'legacy EXCEPT ALL reconstructed_original: 1 rows'
 
 # 5. two different keys differ at the same time: the report must name both
@@ -210,13 +251,36 @@ run_case 5_two_keys_changed 3 \
   'difference report: reconstructed -> r_1nf: 0 row(s)' \
   'difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)' \
   'difference report: rebuilt original -> legacy: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)' \
+  'difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)' \
   'legacy EXCEPT ALL reconstructed_original: 2 rows'
+
+# 6. a new source key without a counterpart in one decomposed relation
+read -r -d '' LOST_SQL <<'SQL'
+INSERT INTO legacy_results
+SELECT exam_code, exam_date, course_code, course_title, student_no, student_name, student_emails,
+       room_code, room_building, 'Q-ACC-003', 'Inventory Valuation', 6, 6, 3
+FROM legacy_results WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-001';
+INSERT INTO r_1nf
+SELECT exam_code, exam_date, course_code, course_title, student_no, student_name,
+       room_code, room_building, 'Q-ACC-003', 'Inventory Valuation', 6, 6, 3
+FROM r_1nf WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-001';
+INSERT INTO b_question (question_code, question_topic, bank_points) VALUES ('Q-ACC-003', 'Inventory Valuation', 6);
+INSERT INTO b_result (exam_code, student_no, question_code, awarded_points) VALUES ('FA-MID-2026', '2026001', 'Q-ACC-003', 3);
+-- deliberately NOT inserted: b_exam_question ('FA-MID-2026', 'Q-ACC-003', 6)
+SQL
+
+run_case 6_new_key_missing_in_one_relation 3 "$LOST_SQL" \
+  'difference report: r_1nf -> reconstructed: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003)' \
+  'difference report: reconstructed -> r_1nf: 0 row(s)' \
+  'difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s)' \
+  'difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s)' \
+  'r_1nf EXCEPT ALL reconstructed: 1 rows'
 
 log "====================================================================="
 log "summary (clean run first, then one change per case):"
 printf '%s' "$summary" | sed 's/^/  /' | tee -a "$OUT"
 if [ "$failed" -eq 0 ]; then
-  log "b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason, and the difference report names every differing key)"
+  log "b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason; the difference report names every differing key and shows lost keys separately)"
 else
   log "b2 negative check: FAIL"
 fi
