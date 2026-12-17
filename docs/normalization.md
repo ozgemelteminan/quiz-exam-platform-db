@@ -369,12 +369,14 @@ writing the version line.
 
 `tests/b2_negative_check.sh` runs the check and such controls in one command (output:
 `docs/b2_negative_output.txt`, ending with a summary table). It runs the unchanged script first,
-which must pass, and then six broken copies. In each copy the change is inserted just before
+which must pass, and then seven broken copies. In each copy the change is inserted just before
 the assertions of step 8, followed by a difference report: for each of the four EXCEPT ALL
 comparisons it prints the number of differing rows and every key (exam_code, student_no,
 question_code) involved. It then classifies the keys of each pair (1NF vs rejoin, export vs
 rebuilt export) as **lost** (only on the source side), **extra** (only on the rebuilt side) or
-**changed** (on both sides, with different rows or multiplicity).
+**changed** (on both sides, with different rows or multiplicity). The classification checks
+itself: the categories must not overlap and their counts must add up to the number of differing
+keys, printed as "total"; otherwise the copy stops with "categories inconsistent".
 
 | Change | Assertion raised | Exit code |
 |---|---|---|
@@ -384,6 +386,7 @@ rebuilt export) as **lost** (only on the source side), **extra** (only on the re
 | one row of the source export duplicated with all field values kept | `legacy EXCEPT ALL reconstructed_original: 1 rows` | 3 |
 | two different keys at the same time: an awarded point of (FA-MID-2026, 2026001, Q-ACC-002) and of (FA-MID-2026, 2026003, Q-ACC-001) lowered by 1 | `legacy EXCEPT ALL reconstructed_original: 2 rows` | 3 |
 | a new source key (FA-MID-2026, 2026001, Q-ACC-003) added to the export, `r_1nf`, `b_question` and `b_result`, but not to `b_exam_question` | `r_1nf EXCEPT ALL reconstructed: 1 rows` | 3 |
+| one lost and one changed key together: the change above plus an awarded point of (FA-MID-2026, 2026003, Q-ACC-001) changed in `b_result` | `r_1nf EXCEPT ALL reconstructed: 2 rows` | 3 |
 
 KDK-A101 appears in 8 of the 13 rows, so 8 rows no longer rejoin. The source change affects one
 row of the original export, so only the round trip to the original (step 6) differs.
@@ -431,6 +434,23 @@ ERROR:   r_1nf EXCEPT ALL reconstructed: 1 rows
 The other cases are classified as expected: a changed value or a duplicate gives a changed key,
 a deleted room loses its 8 keys. A run with a classification that reported lost keys as changed
 was tried and failed the lost-key case and the deleted-room case as intended.
+
+The mixed case checks that the categories and their counts stay apart when a lost and a changed
+key occur together:
+
+```
+NOTICE:  difference report: r_1nf -> reconstructed: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-003); (FA-MID-2026, 2026003, Q-ACC-001)
+NOTICE:  difference report: reconstructed -> r_1nf: 1 row(s), 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001)
+NOTICE:  difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)
+NOTICE:  difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)
+ERROR:   r_1nf EXCEPT ALL reconstructed: 2 rows
+```
+
+The lost key has a row on one side only, the changed key on both sides, so the two directions
+count 2 and 1 rows while the classification counts 1 lost + 1 changed = 2 keys. A run with a
+classification that also counted lost keys as changed was tried: the self-check stopped it with
+"categories inconsistent: lost 1, extra 0, changed 1, total 1, overlapping 1" and the lost-key,
+mixed and deleted-room cases failed as intended.
 
 Conclusion:
 - On the sample, the given FDs hold.

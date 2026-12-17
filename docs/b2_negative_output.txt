@@ -1,4 +1,4 @@
-B2 lossless check with negative controls - 2026-12-16 21:35 +03 - PostgreSQL 16.16 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
+B2 lossless check with negative controls - 2026-12-17 22:45 +03 - PostgreSQL 16.16 (Homebrew) on aarch64-apple-darwin24.6.0, compiled by Apple clang version 17.0.0 (clang-1700.6.4.2), 64-bit
 =====================================================================
 case: 0_unchanged_check
 psql exit code: 0 (expected 0)
@@ -15,8 +15,8 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
   NOTICE:  difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
   NOTICE:  difference report: rebuilt original -> legacy: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s); total 0 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002); total 1 differing key(s)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
 result: PASS
 =====================================================================
@@ -29,8 +29,8 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
   NOTICE:  difference report: legacy -> rebuilt original: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
   NOTICE:  difference report: rebuilt original -> legacy: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); total 8 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); total 8 differing key(s)
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
@@ -43,8 +43,8 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
   NOTICE:  difference report: legacy -> rebuilt original: 8 row(s), 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001)
   NOTICE:  difference report: rebuilt original -> legacy: 0 row(s)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); extra 0 key(s); changed 0 key(s)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); extra 0 key(s); changed 0 key(s)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); extra 0 key(s); changed 0 key(s); total 8 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 8 key(s): (FA-MID-2026, 2026001, Q-ACC-001); (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026001, Q-GEN-001); (FA-MID-2026, 2026002, Q-ACC-001); (FA-MID-2026, 2026002, Q-ACC-002); (FA-MID-2026, 2026002, Q-GEN-001); (WP-FIN-2026, 2026003, Q-GEN-001); (WP-FIN-2026, 2026003, Q-WEB-001); extra 0 key(s); changed 0 key(s); total 8 differing key(s)
   ERROR:  r_1nf EXCEPT ALL reconstructed: 8 rows
 result: PASS
 =====================================================================
@@ -95,8 +95,8 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
   NOTICE:  difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
   NOTICE:  difference report: rebuilt original -> legacy: 0 row(s)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s); total 0 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026001, Q-ACC-002); total 1 differing key(s)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 1 rows
 result: PASS
 =====================================================================
@@ -109,8 +109,8 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
   NOTICE:  difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
   NOTICE:  difference report: rebuilt original -> legacy: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 0 key(s); extra 0 key(s); changed 0 key(s); total 0 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 0 key(s); extra 0 key(s); changed 2 key(s): (FA-MID-2026, 2026001, Q-ACC-002); (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)
   ERROR:  legacy EXCEPT ALL reconstructed_original: 2 rows
 result: PASS
 =====================================================================
@@ -133,9 +133,34 @@ messages:
   NOTICE:  difference report: reconstructed -> r_1nf: 0 row(s)
   NOTICE:  difference report: legacy -> rebuilt original: 1 row(s), 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003)
   NOTICE:  difference report: rebuilt original -> legacy: 0 row(s)
-  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s)
-  NOTICE:  difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s); total 1 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s); total 1 differing key(s)
   ERROR:  r_1nf EXCEPT ALL reconstructed: 1 rows
+result: PASS
+=====================================================================
+case: 7_lost_and_changed_key
+change:
+  INSERT INTO legacy_results
+  SELECT exam_code, exam_date, course_code, course_title, student_no, student_name, student_emails,
+         room_code, room_building, 'Q-ACC-003', 'Inventory Valuation', 6, 6, 3
+  FROM legacy_results WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-001';
+  INSERT INTO r_1nf
+  SELECT exam_code, exam_date, course_code, course_title, student_no, student_name,
+         room_code, room_building, 'Q-ACC-003', 'Inventory Valuation', 6, 6, 3
+  FROM r_1nf WHERE exam_code = 'FA-MID-2026' AND student_no = '2026001' AND question_code = 'Q-ACC-001';
+  INSERT INTO b_question (question_code, question_topic, bank_points) VALUES ('Q-ACC-003', 'Inventory Valuation', 6);
+  INSERT INTO b_result (exam_code, student_no, question_code, awarded_points) VALUES ('FA-MID-2026', '2026001', 'Q-ACC-003', 3);
+  -- deliberately NOT inserted: b_exam_question ('FA-MID-2026', 'Q-ACC-003', 6)
+  UPDATE b_result SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026003' AND question_code = 'Q-ACC-001';
+psql exit code: 3 (expected 3)
+messages:
+  NOTICE:  difference report: r_1nf -> reconstructed: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-003); (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: reconstructed -> r_1nf: 1 row(s), 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: legacy -> rebuilt original: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-003); (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: rebuilt original -> legacy: 1 row(s), 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001)
+  NOTICE:  difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)
+  NOTICE:  difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)
+  ERROR:  r_1nf EXCEPT ALL reconstructed: 2 rows
 result: PASS
 =====================================================================
 summary (clean run first, then one change per case):
@@ -146,4 +171,5 @@ summary (clean run first, then one change per case):
   4_source_row_duplicated              exit 3 PASS
   5_two_keys_changed                   exit 3 PASS
   6_new_key_missing_in_one_relation    exit 3 PASS
-b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason; the difference report names every differing key and shows lost keys separately)
+  7_lost_and_changed_key               exit 3 PASS
+b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason; the difference report names every differing key and keeps lost, extra and changed keys apart)

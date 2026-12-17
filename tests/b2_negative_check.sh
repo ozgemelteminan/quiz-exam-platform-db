@@ -8,15 +8,18 @@
 #
 # One command runs, in this order:
 #   0. the unchanged check (sql/b2_lossless_check.sql): it must pass;
-#   1-6. six broken copies of it: the change is inserted just before step 8
+#   1-7. seven broken copies of it: the change is inserted just before step 8
 #        (the assertions), followed by a difference report. The report lists,
 #        for each of the four EXCEPT ALL comparisons, the number of differing
 #        rows and the keys (exam_code, student_no, question_code) involved,
 #        and then classifies the keys of each pair of relations (1NF vs
 #        rejoin, export vs rebuilt export) into LOST (on the source side
 #        only), EXTRA (on the rebuilt side only) and CHANGED (on both sides,
-#        with different rows or multiplicity). Each copy must then fail with
-#        the expected assertion:
+#        with different rows or multiplicity). The classification checks
+#        itself: the three categories must not overlap and their counts must
+#        add up to the number of differing keys (printed as "total"), or the
+#        copy stops with another message. Each copy must then fail with the
+#        expected assertion:
 #   1. one value of the source export changed (an awarded point in
 #      legacy_results): the round trip to the original must fail;
 #   2. one value of a decomposed relation changed (a building in b_room):
@@ -41,7 +44,12 @@
 #      the 1NF relation, to b_question and to b_result, but not to
 #      b_exam_question. The rejoin loses it, and the report must show it
 #      separately as the only LOST key (no EXTRA or CHANGED key) for both
-#      pairs; the assertion must count 1 row.
+#      pairs; the assertion must count 1 row;
+#   7. one lost and one changed key together: the change of case 6 plus an
+#      awarded point of (FA-MID-2026, 2026003, Q-ACC-001) changed in b_result.
+#      The report must list exactly one key in each of these two categories,
+#      the right key in each, extra 0 and total 2, for both pairs; the
+#      assertion must count 2 rows (one lost row, one changed row).
 # A modified copy passes only with psql exit code 3 (ON_ERROR_STOP), every
 # expected message, and without "all assertions passed". The output ends
 # with a summary table. The script exits with 1 if any case fails.
@@ -101,14 +109,24 @@ BEGIN
              SELECT exam_code, student_no, question_code FROM (SELECT * FROM b EXCEPT ALL SELECT * FROM a) d),
     lost AS (SELECT * FROM ka EXCEPT SELECT * FROM kb),
     extra AS (SELECT * FROM kb EXCEPT SELECT * FROM ka),
-    changed AS (SELECT * FROM diff INTERSECT SELECT * FROM ka INTERSECT SELECT * FROM kb)
+    changed AS (SELECT * FROM diff INTERSECT SELECT * FROM ka INTERSECT SELECT * FROM kb),
+    classified AS (SELECT * FROM lost UNION ALL SELECT * FROM extra UNION ALL SELECT * FROM changed)
     SELECT (SELECT count(*) FROM lost) AS lost_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM lost x) AS lost_l,
            (SELECT count(*) FROM extra) AS extra_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM extra x) AS extra_l,
-           (SELECT count(*) FROM changed) AS changed_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM changed x) AS changed_l
+           (SELECT count(*) FROM changed) AS changed_n, (SELECT string_agg(%3$s, '; ' ORDER BY %3$s) FROM changed x) AS changed_l,
+           (SELECT count(*) FROM diff) AS total_n,
+           (SELECT count(*) FROM (SELECT * FROM classified GROUP BY 1, 2, 3 HAVING count(*) > 1) o) AS overlap_n,
+           (SELECT count(*) FROM (SELECT * FROM diff EXCEPT SELECT * FROM classified) m) AS unclassified_n,
+           (SELECT count(*) FROM (SELECT * FROM classified EXCEPT SELECT * FROM diff) m) AS not_in_diff_n
   $q$, src, rebuilt, fmt) INTO r;
-  RAISE NOTICE 'difference report: % keys: lost % key(s)%; extra % key(s)%; changed % key(s)%', label,
+  IF r.overlap_n <> 0 OR r.unclassified_n <> 0 OR r.not_in_diff_n <> 0
+     OR r.lost_n + r.extra_n + r.changed_n <> r.total_n THEN
+    RAISE EXCEPTION 'difference report: % categories inconsistent: lost %, extra %, changed %, total %, overlapping %, unclassified %, not differing %',
+      label, r.lost_n, r.extra_n, r.changed_n, r.total_n, r.overlap_n, r.unclassified_n, r.not_in_diff_n;
+  END IF;
+  RAISE NOTICE 'difference report: % keys: lost % key(s)%; extra % key(s)%; changed % key(s)%; total % differing key(s)', label,
     r.lost_n, coalesce(': ' || r.lost_l, ''), r.extra_n, coalesce(': ' || r.extra_l, ''),
-    r.changed_n, coalesce(': ' || r.changed_l, '');
+    r.changed_n, coalesce(': ' || r.changed_l, ''), r.total_n;
 END $f$;
 DO $rep$
 BEGIN
@@ -276,11 +294,22 @@ run_case 6_new_key_missing_in_one_relation 3 "$LOST_SQL" \
   'difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 0 key(s)' \
   'r_1nf EXCEPT ALL reconstructed: 1 rows'
 
+# 7. one lost and one changed key together: the categories must stay apart
+MIXED_SQL="$LOST_SQL
+UPDATE b_result SET awarded_points = awarded_points - 1 WHERE exam_code = 'FA-MID-2026' AND student_no = '2026003' AND question_code = 'Q-ACC-001';"
+
+run_case 7_lost_and_changed_key 3 "$MIXED_SQL" \
+  'difference report: r_1nf -> reconstructed: 2 row(s), 2 key(s): (FA-MID-2026, 2026001, Q-ACC-003); (FA-MID-2026, 2026003, Q-ACC-001)' \
+  'difference report: reconstructed -> r_1nf: 1 row(s), 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001)' \
+  'difference report: r_1nf vs reconstructed keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)' \
+  'difference report: legacy vs rebuilt original keys: lost 1 key(s): (FA-MID-2026, 2026001, Q-ACC-003); extra 0 key(s); changed 1 key(s): (FA-MID-2026, 2026003, Q-ACC-001); total 2 differing key(s)' \
+  'r_1nf EXCEPT ALL reconstructed: 2 rows'
+
 log "====================================================================="
 log "summary (clean run first, then one change per case):"
 printf '%s' "$summary" | sed 's/^/  /' | tee -a "$OUT"
 if [ "$failed" -eq 0 ]; then
-  log "b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason; the difference report names every differing key and shows lost keys separately)"
+  log "b2 negative check: PASS (the clean check passes; each broken copy is caught for the expected reason; the difference report names every differing key and keeps lost, extra and changed keys apart)"
 else
   log "b2 negative check: FAIL"
 fi
